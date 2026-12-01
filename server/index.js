@@ -1,3 +1,4 @@
+import { twinSession } from './twinSession.mjs';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -461,7 +462,7 @@ app.post('/api/realtime/session', realtimeRateLimiter, express.text({ type: ['ap
     return;
   }
 
-  const session = buildRealtimeSession(process.env);
+  const session = twinSession(buildRealtimeSession(process.env), request.query.role, process.env);
 
   const form = new FormData();
   form.set('sdp', request.body);
