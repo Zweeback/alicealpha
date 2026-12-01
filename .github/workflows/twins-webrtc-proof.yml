@@ -1,0 +1,64 @@
+name: twins-webrtc-proof (einmalig, nur dieser Branch)
+
+on:
+  push:
+    branches: [twins-webrtc-proof]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Live /twins/ call over real WebRTC
+        run: |
+          mkdir -p proof
+          cat > proof.cjs <<'NODE'
+          const { chromium } = require('playwright');
+          const fs = require('fs');
+          (async () => {
+            const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+            const out = {};
+            for (const [name, vw, vh] of [['desktop', 1280, 800], ['mobile', 390, 844]]) {
+              const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, permissions: ['camera', 'microphone'] });
+              const pg = await ctx.newPage(); const errs = [];
+              pg.on('pageerror', (e) => errs.push(String(e)));
+              await pg.goto('https://alicealpha.onrender.com/twins/?proof=' + Date.now(), { waitUntil: 'domcontentloaded' });
+              await pg.waitForFunction(() => window.__twinsReady === true || !!window.__twinsError, null, { timeout: 180000 });
+              await pg.click('button.callbtn');
+              await pg.waitForFunction(() => window.__rtcOn === true || !!window.__rtcError, null, { timeout: 90000 });
+              await pg.waitForFunction(() => window.__twins.engine.twins[0].speaking === true || (window.__lastLines || []).length >= 1, null, { timeout: 90000 });
+              await pg.waitForTimeout(3000);
+              await pg.screenshot({ path: `proof/${name}_webrtc_call.png` });
+              if (name === 'desktop') {
+                await pg.click('button[aria-label="AR-Kamera"]');
+                await pg.waitForTimeout(4000);
+                await pg.screenshot({ path: `proof/${name}_ar_fake_camera.png` });
+              }
+              const stats = await pg.evaluate(() => window.__rtcStats || null);
+              const videoInfo = await pg.evaluate(() => { const v = document.querySelector('video.remote'); return { videoWidth: v.videoWidth, videoHeight: v.videoHeight, srcObject: !!v.srcObject, shown: getComputedStyle(v).opacity }; });
+              out[name] = { rtcOn: await pg.evaluate(() => window.__rtcOn || false), rtcError: await pg.evaluate(() => window.__rtcError || null), stats, videoInfo, lines: await pg.evaluate(() => window.__lastLines || []), errors: errs.slice(0, 5) };
+              await ctx.close();
+            }
+            fs.writeFileSync('proof/result.json', JSON.stringify(out, null, 2));
+            console.log(JSON.stringify(out, null, 2));
+            await browser.close();
+          })().catch((e) => { console.error(e); process.exit(1); });
+          NODE
+          node proof.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: twins-webrtc-proof
+          path: proof/
