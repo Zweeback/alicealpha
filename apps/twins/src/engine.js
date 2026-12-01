@@ -7,6 +7,9 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { LipSync, mixMouth, SHAPES } from './lipsync.js';
 
 const Q = new URLSearchParams(location.search);
+// small deterministic PRNG for visuals (particles, blink timing); not used for anything security related
+let _seed = 0x5eed1e;
+function rnd() { _seed = (_seed + 0x6D2B79F5) | 0; let t = _seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 export const VRM_URL = '/alice/alice.vrm';
 const VRM_BYTES = 6430112;
@@ -170,8 +173,8 @@ function buildBackdrop(scene) {
   const N = 1400, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), seed = new Float32Array(N);
   const pal = [new THREE.Color(0xb46bff), new THREE.Color(0xe08bff), new THREE.Color(0x7d4dff), new THREE.Color(0xffc977)];
   for (let i = 0; i < N; i++) {
-    pos[i * 3] = (Math.random() - 0.5) * 6; pos[i * 3 + 1] = 0.6 + Math.random() * 2.0; pos[i * 3 + 2] = -0.5 - Math.random() * 4;
-    const c = pal[Math.random() < 0.12 ? 3 : (Math.random() * 3) | 0]; col.set([c.r, c.g, c.b], i * 3); seed[i] = Math.random() * 100;
+    pos[i * 3] = (rnd() - 0.5) * 6; pos[i * 3 + 1] = 0.6 + rnd() * 2.0; pos[i * 3 + 2] = -0.5 - rnd() * 4;
+    const c = pal[rnd() < 0.12 ? 3 : (rnd() * 3) | 0]; col.set([c.r, c.g, c.b], i * 3); seed[i] = rnd() * 100;
   }
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -179,10 +182,10 @@ function buildBackdrop(scene) {
   grp.add(pts);
   // gold / purple network mesh
   const M = 140, nodes = [];
-  for (let i = 0; i < M; i++) nodes.push(new THREE.Vector3((Math.random() - 0.5) * 5.5, 0.7 + Math.random() * 1.9, -2.6 - Math.random() * 1.6));
+  for (let i = 0; i < M; i++) nodes.push(new THREE.Vector3((rnd() - 0.5) * 5.5, 0.7 + rnd() * 1.9, -2.6 - rnd() * 1.6));
   const lp = [], lc = []; const gold = new THREE.Color(0xd9a54a), vio = new THREE.Color(0x9b4dff);
   for (let i = 0; i < M; i++) for (let j = i + 1; j < M; j++) {
-    if (nodes[i].distanceTo(nodes[j]) < 0.55) { lp.push(...nodes[i].toArray(), ...nodes[j].toArray()); const c = Math.random() < 0.35 ? gold : vio; lc.push(c.r, c.g, c.b, c.r, c.g, c.b); }
+    if (nodes[i].distanceTo(nodes[j]) < 0.55) { lp.push(...nodes[i].toArray(), ...nodes[j].toArray()); const c = rnd() < 0.35 ? gold : vio; lc.push(c.r, c.g, c.b, c.r, c.g, c.b); }
   }
   const lg = new THREE.BufferGeometry();
   lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
@@ -193,7 +196,7 @@ function buildBackdrop(scene) {
   // light streaks
   const streaks = [];
   const sm = new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 8; const g = c.getContext('2d'); const l = g.createLinearGradient(0, 0, 256, 0); l.addColorStop(0, 'rgba(0,0,0,0)'); l.addColorStop(0.7, 'rgba(200,120,255,0.8)'); l.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = l; g.fillRect(0, 0, 256, 8); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  for (let i = 0; i < 7; i++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.012), sm); s.userData = { sp: 0.5 + Math.random() * 0.9, off: Math.random() * 10, y: 0.8 + Math.random() * 1.7, z: -1.2 - Math.random() * 2.5 }; s.rotation.z = 0.35; grp.add(s); streaks.push(s); }
+  for (let i = 0; i < 7; i++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.012), sm); s.userData = { sp: 0.5 + rnd() * 0.9, off: rnd() * 10, y: 0.8 + rnd() * 1.7, z: -1.2 - rnd() * 2.5 }; s.rotation.z = 0.35; grp.add(s); streaks.push(s); }
   scene.add(grp);
   return { pts, net, streaks, seed, base: pos.slice() };
 }
@@ -225,8 +228,8 @@ export class TwinsEngine {
     for (const t of this.twins) {
       t.cam = new THREE.PerspectiveCamera(24, 1, 0.02, 30);
       t.lip = new LipSync({ attack: 0.055, release: 0.13 });
-      t.analyser = null; t.speaking = false; t.vol = 0; t.happy = 0; t.time = Math.random() * 10;
-      t.nextBlink = 1 + Math.random() * 2; t.blinkT = -1; t.bones = {};
+      t.analyser = null; t.speaking = false; t.vol = 0; t.happy = 0; t.time = rnd() * 10;
+      t.nextBlink = 1 + rnd() * 2; t.blinkT = -1; t.bones = {};
       t.forceMouth = null;
     }
     this.layout = 'row';
@@ -355,7 +358,7 @@ export class TwinsEngine {
       if (t.blinkT >= 0) {
         t.blinkT += dt; const q = t.blinkT / 0.12;
         blink = q < 0.4 ? q / 0.4 : Math.max(0, 1 - (q - 0.4) / 0.6);
-        if (q >= 1) { t.blinkT = -1; blink = 0; t.nextBlink = t.time + 2.6 + Math.random() * 4.5; if (Math.random() < 0.15) t.nextBlink = t.time + 0.25; }
+        if (q >= 1) { t.blinkT = -1; blink = 0; t.nextBlink = t.time + 2.6 + rnd() * 4.5; if (rnd() < 0.15) t.nextBlink = t.time + 0.25; }
       }
       if (window.__forceBlink != null) blink = window.__forceBlink;
       em.setValue('blink', blink);

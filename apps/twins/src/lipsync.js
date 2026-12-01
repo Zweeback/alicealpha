@@ -30,7 +30,7 @@ export class LipSync {
     this._ring[this._ri++ % 120] = rms;
     let mn = 1; for (let i = 0; i < 120; i++) if (this._ring[i] < mn) mn = this._ring[i];
     this.noiseFloor = mn;
-    this.peak = Math.max(rms, this.peak * Math.exp(-Math.max(dt, 1e-3) / 4));
+    this.peak = Math.max(rms, this.peak * Math.exp(-Math.max(dt, 0.001) / 4));
     const gate = Math.min(0.03, Math.max(0.006, mn * 2.5));
     const ref = Math.max(0.04, Math.min(0.15, this.peak * 0.8));
     let open = Math.max(0, Math.min(1, (rms - gate) / ref));
@@ -49,14 +49,14 @@ export class LipSync {
       }
       const voicedScale = voiced ? 1 : 0.45;           // fricatives / noise: smaller, ih-ish mouth
       for (const k in PROTOS) {
-        const share = sum > 1e-9 ? w[k] / sum : 0;
+        const share = sum > 0.000000001 ? w[k] / sum : 0;
         target[k] = share * GAIN[k] * open * voicedScale;
       }
       if (!voiced) target.ih = Math.max(target.ih, 0.25 * open);
     }
     for (const k in target) {
       const tau = target[k] > this.out[k] ? this.attack : this.release;
-      const a = 1 - Math.exp(-Math.max(dt, 1e-3) / tau);
+      const a = 1 - Math.exp(-Math.max(dt, 0.001) / tau);
       this.out[k] += (target[k] - this.out[k]) * a;
     }
     return this.out;
@@ -69,7 +69,7 @@ function analyzeFrame(x, sr) {
   let e = 0;
   for (let i = 0; i < n; i++) e += x[i] * x[i];
   const rms = Math.sqrt(e / n);
-  if (rms < 1e-4) return { rms, f1: 0, f2: 0, voiced: false };
+  if (rms < 0.0001) return { rms, f1: 0, f2: 0, voiced: false };
 
   // decimate to ~11 kHz with a box filter
   const dec = Math.max(1, Math.round(sr / 11025));
@@ -95,7 +95,7 @@ function analyzeFrame(x, sr) {
     for (let i = 0; i < m - k; i++) s += z[i] * z[i + k];
     r[k] = s;
   }
-  if (r[0] < 1e-9) return { rms, f1: 0, f2: 0, voiced: false };
+  if (r[0] < 0.000000001) return { rms, f1: 0, f2: 0, voiced: false };
   // periodicity (voicing) from the autocorrelation of the raw decimated signal, lag 2.5..12 ms
   const lo = Math.floor(fs * 0.0025), hi = Math.min(m - 1, Math.floor(fs * 0.012));
   let r0 = 0; for (let i = 0; i < m; i++) r0 += y[i] * y[i];
@@ -119,7 +119,7 @@ function analyzeFrame(x, sr) {
     na[i] = k;
     a = na;
     err *= (1 - k * k);
-    if (err < 1e-12) break;
+    if (err < 0.000000000001) break;
   }
   // LPC magnitude spectrum on a grid, pick first two peaks
   const N = 220, f0 = 200, f1m = 3600;
@@ -129,7 +129,7 @@ function analyzeFrame(x, sr) {
     const w = (2 * Math.PI * f) / fs;
     let re = 0, im = 0;
     for (let k = 0; k <= order; k++) { re += a[k] * Math.cos(w * k); im -= a[k] * Math.sin(w * k); }
-    mag[g] = 1 / Math.sqrt(re * re + im * im + 1e-12);
+    mag[g] = 1 / Math.sqrt(re * re + im * im + 0.000000000001);
   }
   const peaks = [];
   for (let g = 1; g < N - 1; g++) {
