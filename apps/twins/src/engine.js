@@ -9,7 +9,7 @@ import { LipSync, mixMouth, SHAPES } from './lipsync.js';
 const Q = new URLSearchParams(location.search);
 // small deterministic PRNG for visuals (particles, blink timing); not used for anything security related
 let _seed = 0x5eed1e;
-function rnd() { _seed = (_seed + 1831565813) | 0; let t = _seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+function rnd() { _seed ^= _seed << 13; _seed ^= _seed >>> 17; _seed ^= _seed << 5; return (_seed >>> 0) / 4294967296; }
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 export const VRM_URL = '/alice/alice.vrm';
 const VRM_BYTES = 6430112;
