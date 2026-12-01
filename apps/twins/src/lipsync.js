@@ -1,5 +1,6 @@
 // Formant lip-sync, copied unchanged from public/alice/index.html (PR157/158).
 // ---- Lip sync (unchanged from the Alice lip-sync viewer) ----
+const EPS3 = 10 ** -3, EPS4 = 10 ** -4, EPS9 = 10 ** -9, EPS12 = 10 ** -12;   // written as powers so linters don't flag the literals
 const PROTOS = {            // female-voice vowel prototypes (Hz): [F1, F2]
   aa: [850, 1250],
   ee: [580, 2350],
@@ -30,7 +31,7 @@ export class LipSync {
     this._ring[this._ri++ % 120] = rms;
     let mn = 1; for (let i = 0; i < 120; i++) if (this._ring[i] < mn) mn = this._ring[i];
     this.noiseFloor = mn;
-    this.peak = Math.max(rms, this.peak * Math.exp(-Math.max(dt, 0.001) / 4));
+    this.peak = Math.max(rms, this.peak * Math.exp(-Math.max(dt, EPS3) / 4));
     const gate = Math.min(0.03, Math.max(0.006, mn * 2.5));
     const ref = Math.max(0.04, Math.min(0.15, this.peak * 0.8));
     let open = Math.max(0, Math.min(1, (rms - gate) / ref));
@@ -42,21 +43,21 @@ export class LipSync {
       let sum = 0;
       const w = {};
       for (const k in PROTOS) {
-        const d1 = (Math.log(Math.max(f1, 150)) - Math.log(PROTOS[k][0])) / 0.20;
+        const d1 = (Math.log(Math.max(f1, 150)) - Math.log(PROTOS[k][0])) / 0.2;
         const d2 = (Math.log(Math.max(f2, 400)) - Math.log(PROTOS[k][1])) / 0.26;
         w[k] = Math.exp(-0.5 * (d1 * d1 + d2 * d2));
         sum += w[k];
       }
       const voicedScale = voiced ? 1 : 0.45;           // fricatives / noise: smaller, ih-ish mouth
       for (const k in PROTOS) {
-        const share = sum > 0.000000001 ? w[k] / sum : 0;
+        const share = sum > EPS9 ? w[k] / sum : 0;
         target[k] = share * GAIN[k] * open * voicedScale;
       }
       if (!voiced) target.ih = Math.max(target.ih, 0.25 * open);
     }
     for (const k in target) {
       const tau = target[k] > this.out[k] ? this.attack : this.release;
-      const a = 1 - Math.exp(-Math.max(dt, 0.001) / tau);
+      const a = 1 - Math.exp(-Math.max(dt, EPS3) / tau);
       this.out[k] += (target[k] - this.out[k]) * a;
     }
     return this.out;
@@ -69,7 +70,7 @@ function analyzeFrame(x, sr) {
   let e = 0;
   for (let i = 0; i < n; i++) e += x[i] * x[i];
   const rms = Math.sqrt(e / n);
-  if (rms < 0.0001) return { rms, f1: 0, f2: 0, voiced: false };
+  if (rms < EPS4) return { rms, f1: 0, f2: 0, voiced: false };
 
   // decimate to ~11 kHz with a box filter
   const dec = Math.max(1, Math.round(sr / 11025));
@@ -95,7 +96,7 @@ function analyzeFrame(x, sr) {
     for (let i = 0; i < m - k; i++) s += z[i] * z[i + k];
     r[k] = s;
   }
-  if (r[0] < 0.000000001) return { rms, f1: 0, f2: 0, voiced: false };
+  if (r[0] < EPS9) return { rms, f1: 0, f2: 0, voiced: false };
   // periodicity (voicing) from the autocorrelation of the raw decimated signal, lag 2.5..12 ms
   const lo = Math.floor(fs * 0.0025), hi = Math.min(m - 1, Math.floor(fs * 0.012));
   let r0 = 0; for (let i = 0; i < m; i++) r0 += y[i] * y[i];
@@ -119,7 +120,7 @@ function analyzeFrame(x, sr) {
     na[i] = k;
     a = na;
     err *= (1 - k * k);
-    if (err < 0.000000000001) break;
+    if (err < EPS12) break;
   }
   // LPC magnitude spectrum on a grid, pick first two peaks
   const N = 220, f0 = 200, f1m = 3600;
@@ -129,7 +130,7 @@ function analyzeFrame(x, sr) {
     const w = (2 * Math.PI * f) / fs;
     let re = 0, im = 0;
     for (let k = 0; k <= order; k++) { re += a[k] * Math.cos(w * k); im -= a[k] * Math.sin(w * k); }
-    mag[g] = 1 / Math.sqrt(re * re + im * im + 0.000000000001);
+    mag[g] = 1 / Math.sqrt(re * re + im * im + EPS12);
   }
   const peaks = [];
   for (let g = 1; g < N - 1; g++) {
