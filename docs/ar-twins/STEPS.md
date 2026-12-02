@@ -14,7 +14,11 @@ WebXR im Browser, keine App-Installation. Die bestehende Anruf-Seite `/twins/` b
 6. **Scan-Basis:** in AR optionale WebXR-Features (hit-test, plane-detection, depth-sensing, mesh-detection, anchors, dom-overlay, local-floor), dargestellt als blasses lila Drahtgitter / Punktewolke. Auf dem Desktop ein nachgebildeter Raumscan (Boden, Wände, Möbel, Punkte, Netz), damit die Seite ohne Headset nutzbar ist.
 7. Platzieren per Klick/Tipp auf den Boden (Hit-Test in AR). Auswahl per Tipp auf die Figur. Text und Mikro (Web Speech) über das DOM-Overlay.
 8. Scan-Export als einfaches XYZ (aktueller Stand: die sichtbare Punktewolke; keine volle Mesh-Pipeline).
-9. Drei GitHub-Issues für Copilot und Jules (Mesh-Politur Quest 3, Nähe-Verhalten, Scan-Export), soweit die GitHub-Anbindung das zuließ — siehe Statusbericht.
+9. Drei GitHub-Issues (Label `jules`):
+   - https://github.com/Zweeback/alicealpha/issues/161 Quest 3 mesh-detection polish
+   - https://github.com/Zweeback/alicealpha/issues/162 Sami proximity tuning
+   - https://github.com/Zweeback/alicealpha/issues/163 Scan point-cloud export
+   Copilot ließ sich in dieser Sitzung nicht zuweisen (API 403 / ungültiger Assignee). Jules hat sie zum Zeitpunkt der Erstellung noch nicht aufgenommen.
 
 ## 2. Bauen und lokal ansehen
 
