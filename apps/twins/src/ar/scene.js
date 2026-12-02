@@ -86,8 +86,8 @@ ${HSV}`)
   float hairM = max(hueOK * satOK, (1.0 - smoothstep(0.10, 0.24, h.z)) * (1.0 - faceOvalEarly * (1.0 - smoothstep(uEyeY + 0.01, uEyeY + 0.04, vWP.y))) * smoothstep(uNeckY - 0.01, uNeckY + 0.02, vWP.y)) * uHairOn;
   float faceOval = 1.0 - smoothstep(0.05, 0.075, length((vWP.xy - vec2(uHX, uEyeY - 0.045)) * vec2(1.3, 0.72)));
   hairM *= 1.0 - faceOval * (1.0 - smoothstep(uEyeY + 0.01, uEyeY + 0.04, vWP.y));
-  hairM *= 1.0 - (1.0 - smoothstep(0.040, 0.052, abs(vWP.x - uHX))) * (1.0 - smoothstep(uNeckY - 0.02, uNeckY + 0.0, vWP.y));
-  vec3 black = vec3(0.040, 0.038, 0.052) * (0.45 + 1.4 * h.z) + vec3(0.004, 0.0, 0.016);
+  hairM *= 1.0 - (1.0 - smoothstep(0.04, 0.052, abs(vWP.x - uHX))) * (1.0 - smoothstep(uNeckY - 0.02, uNeckY + 0.0, vWP.y));
+  vec3 black = vec3(0.04, 0.038, 0.052) * (0.45 + 1.4 * h.z) + vec3(0.004, 0.0, 0.016);
   float irisM = smoothstep(0.48, 0.52, h.x) * (1.0 - smoothstep(0.64, 0.68, h.x)) * smoothstep(0.14, 0.26, h.y) * uIrisOn;
   vec3 irisC = tw_hsv2rgb(vec3(uIris.x, clamp(h.y * uIris.y, 0.0, 1.0), clamp(h.z * uIris.z, 0.0, 1.0)));
   float skin = (1.0 - smoothstep(0.10, 0.13, h.x)) * smoothstep(0.10, 0.16, h.y) * (1.0 - smoothstep(0.55, 0.7, h.y));
