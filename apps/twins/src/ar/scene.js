@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { LipSync, mixMouth, SHAPES } from '../lipsync.js';
+import { RoomScan } from './scan/index.js';
 
 export const VRM_URL = '/alice/alice.vrm';
 const VRM_BYTES = 6430112;
@@ -231,6 +232,9 @@ export class ArScene {
 
     this.fake = buildFakeScan(this.scene);
     this.scanGroup = new THREE.Group(); this.scanGroup.name = 'xr-scan'; this.scene.add(this.scanGroup);
+    this.scan = new RoomScan(this.scene);
+    this.scan.onChange = () => this.notify();
+
     this.xrPlanes = new Map(); this.xrMeshes = new Map();
     this.depthCloud = null;
 
@@ -245,7 +249,7 @@ export class ArScene {
       t.lip = new LipSync({ attack: 0.055, release: 0.13 });
       t.analyser = null; t.speaking = false; t.vol = 0; t.happy = 0;
       t.time = rnd() * 8; t.nextBlink = 1 + rnd() * 2; t.blinkT = -1; t.bones = {};
-      t.forceMouth = null; t.anchor = null; t.ring = makeFootRing(); t.group.add(t.ring);
+      t.forceMouth = null; t.anchor = null; t.path = null; t.pathI = 0; t.sitting = false; t.sitUntil = 0; t.standY = 0; t.ring = makeFootRing(); t.group.add(t.ring);
       t.group.visible = false; this.scene.add(t.group);
     }
 
@@ -319,8 +323,15 @@ export class ArScene {
   twin(id) { return this.twins.find((t) => t.id === id); }
 
   placeAt(t, point, anchor = null) {
-    t.group.position.copy(point);
-    t.group.position.y = point.y;
+    let p = point.clone ? point.clone() : new THREE.Vector3(point.x, point.y, point.z);
+    if (this.scan && this.scan.nav && this.scan.mode === 'ready') {
+      const s = this.scan.snapToNav(p.x, p.z);
+      if (s.ok) p.set(s.x, s.y, s.z);
+    }
+    t.group.position.copy(p);
+    t.group.position.y = p.y;
+    t.standY = p.y;
+    t.sitting = false;
     t.home.copy(t.group.position);
     t.group.visible = true;
     t.placed = true;
@@ -392,7 +403,8 @@ export class ArScene {
     this.xrSession = null; this.hitSource = null; this.xrRef = null;
     this.reticle.visible = false;
     this.scene.background = this.bg; this.scene.fog.density = 0.06;
-    this.fake.root.visible = true; this.controls.enabled = true;
+    this.fake.root.visible = !(this.scan && this.scan.mode === 'ready');
+    this.controls.enabled = true;
     this.scanGroup.clear(); this.xrPlanes.clear(); this.xrMeshes.clear();
     this.notify();
   }
@@ -426,6 +438,15 @@ export class ArScene {
   }
 
   _handlePlaceOrSelect(point, ray) {
+    if (this.scan && this.scan.mode === 'relocalize' && point) {
+      const cam = this._cam();
+      const yaw = Math.atan2(cam.position.x - point.x, cam.position.z - point.z);
+      this.scan.applyRelocalize(point, yaw);
+      return;
+    }
+    if (this.scan && this.scan.mode === 'capturing' && point && !this.scan.reference) {
+      this.scan.reference = { x: point.x, y: point.y, z: point.z };
+    }
     const phit = ray ? this._intersectPersonas(ray) : null;
     const next = this.twins.find((t) => !t.placed);
     if (phit && !next) { this.select(phit.id); return; }
@@ -459,8 +480,17 @@ export class ArScene {
     if (kind === 'down') { this._ptr = { x: cssX, y: cssY }; return; }
     if (kind === 'move') return;
     if (kind === 'up' && this._ptr && Math.hypot(cssX - this._ptr.x, cssY - this._ptr.y) > 8) return;
-    const floorHits = this.ray.intersectObject(this.fake.floorHit, false);
-    const point = floorHits[0] ? floorHits[0].point : null;
+    let point = null;
+    if (this.fake.root.visible) {
+      const floorHits = this.ray.intersectObject(this.fake.floorHit, false);
+      if (floorHits[0]) point = floorHits[0].point;
+    }
+    if (!point && this.scan) point = this.scan.floorHit(this.ray);
+    if (!point && this.scan && this.scan.nav) {
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.scan.nav.floorY);
+      const hit = new THREE.Vector3();
+      if (this.ray.ray.intersectPlane(plane, hit)) point = hit;
+    }
     this._handlePlaceOrSelect(point, this.ray);
   }
 
@@ -485,6 +515,11 @@ export class ArScene {
       for (const c of obj.children) walk(c);
     };
     if (this.renderer.xr.isPresenting) walk(this.scanGroup); else walk(this.fake.root);
+    if (this.scan && this.scan.mesh && this.scan.mesh.positions) {
+      const p = this.scan.mesh.positions;
+      for (let i = 0; i < p.length; i += 3) lines.push(`${p[i].toFixed(4)} ${p[i + 1].toFixed(4)} ${p[i + 2].toFixed(4)}`);
+    }
+
     return lines.join('\n');
   }
 
@@ -507,6 +542,10 @@ export class ArScene {
       b.head.rotation.x = Math.sin(time * 0.41 + ph) * 0.015 + talk * 0.04 * (0.6 + 0.4 * Math.sin(time * 6.1));
       b.head.rotation.z = Math.sin(time * 0.29 + 2 + ph) * 0.02 + sideTilt;
     }
+    if (t.sitting) {
+      if (b.spine) b.spine.rotation.x += 0.18;
+      if (b.hips) b.hips.rotation.x += 0.28;
+    }
   }
 
   _lookAtUser(t, cam) {
@@ -522,11 +561,98 @@ export class ArScene {
     }
   }
 
+
+  _hideFakeForScan() {
+    if (this.fake && this.fake.root) this.fake.root.visible = false;
+  }
+
+  async runSyntheticScan() {
+    this._hideFakeForScan();
+    const st = await this.scan.runSynthetic();
+    // snap already placed twins onto the navmesh and let them walk the room
+    for (const t of this.twins) {
+      if (!t.placed) continue;
+      const s = this.scan.snapToNav(t.group.position.x, t.group.position.z);
+      if (s.ok) {
+        t.group.position.set(s.x, s.y, s.z);
+        t.standY = s.y;
+        t.home.copy(t.group.position);
+      }
+      t.path = null; t.pathI = 0; t.sitting = false;
+    }
+    this.notify();
+    return st;
+  }
+
+  _sitDown(t, seat) {
+    t.sitting = true;
+    t.sitUntil = this.time + 4.5 + rnd() * 2;
+    t.path = null;
+    t.group.position.x = seat.x;
+    t.group.position.z = seat.z;
+    t.group.position.y = (t.standY || 0) - 0.32;
+  }
+
+  _standUp(t) {
+    t.sitting = false;
+    t.group.position.y = t.standY || (this.scan && this.scan.nav ? this.scan.nav.floorY : 0);
+  }
+
+  // Walk along a navmesh path, wander, and sit on detected seat-height surfaces.
+  // On desktop this is a room tour (orbit camera is not the user). In XR, Sami's
+  // path is set by _samiProximity; Alice still wanders and may sit.
+  _stepLocomotion(t, cam, dt) {
+    if (!t.placed || !this.scan || this.scan.mode !== 'ready' || !this.scan.nav) return;
+    if (t.sitting) {
+      if (this.time >= t.sitUntil) this._standUp(t);
+      else return;
+    }
+    const pos = t.group.position;
+    const speed = t.id === 'sami' ? 0.55 : 0.62;
+    if (t.path && t.pathI < t.path.length) {
+      const g = t.path[t.pathI];
+      const dx = g.x - pos.x, dz = g.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.08) {
+        t.pathI += 1;
+        if (t.pathI >= t.path.length && t.pendingSit) {
+          this._sitDown(t, t.pendingSit);
+          t.pendingSit = null;
+        }
+        return;
+      }
+      const step = Math.min(dist, speed * dt);
+      pos.x += dx / dist * step;
+      pos.z += dz / dist * step;
+      pos.y = this.scan.nav.floorY;
+      t.standY = pos.y;
+      // yaw toward motion a little; look-at still pulls toward the user
+      let d = Math.atan2(dx, dz) - t.group.rotation.y;
+      while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+      t.group.rotation.y += d * 0.15;
+      return;
+    }
+    // Sami in XR waits for proximity to assign a path
+    if (t.id === 'sami' && this.renderer.xr.isPresenting) return;
+    const from = { x: pos.x, z: pos.z };
+    let goal = null;
+    t.pendingSit = null;
+    if (this.scan.nav.seats.length && rnd() < 0.4) {
+      const seat = this.scan.sitNear(from.x, from.z);
+      if (seat) { goal = seat; t.pendingSit = seat; }
+    }
+    if (!goal) goal = this.scan.wander(() => rnd());
+    if (!goal) return;
+    t.path = this.scan.path(from.x, from.z, goal.x, goal.z);
+    t.pathI = 0;
+  }
+
   // Sami: approach only when addressed or user is within 1.5 m; otherwise hold ~2.1 m.
   _samiProximity(t, cam, dt) {
     // In the desktop preview the camera is a third-person view, not the user's head.
     // Walking toward it swallows the frame; selective proximity applies in real AR.
     if (t.id !== 'sami' || !t.placed || !this.renderer.xr.isPresenting) return;
+    if (t.sitting) return;
     const pos = t.group.position;
     const ux = cam.position.x, uz = cam.position.z;
     const dx = ux - pos.x, dz = uz - pos.z;
@@ -537,6 +663,19 @@ export class ArScene {
     if (addressed || close) goal = 1.0;
     else if (dist < 2.0) goal = 2.1;
     else return;
+    if (this.scan && this.scan.nav && this.scan.mode === 'ready') {
+      const g = this.scan.proximityGoal(ux, uz, pos.x, pos.z, goal);
+      if (g && g.ok) {
+        // repath occasionally or when the goal moved
+        const need = !t.path || t.pathI >= (t.path.length || 0) || Math.hypot((t.goalX || 0) - g.x, (t.goalZ || 0) - g.z) > 0.25;
+        if (need) {
+          t.path = this.scan.path(pos.x, pos.z, g.x, g.z);
+          t.pathI = 0;
+          t.goalX = g.x; t.goalZ = g.z;
+        }
+      }
+      return; // _stepLocomotion follows the path and stays off furniture
+    }
     const step = 0.45 * dt;
     const diff = dist - goal;
     if (Math.abs(diff) < 0.04) return;
@@ -633,6 +772,13 @@ export class ArScene {
       }
     } catch (e) { /* depth is optional */ }
 
+    const views = this.renderer.xr.getCamera().cameras || [];
+    const xrView = views[0];
+    if (xrView) {
+      if (this.scan && this.scan.mode === 'capturing') this.scan.integrateXr(frame, xrView);
+      else if (this.scan) this.scan.updateLiveDepth(frame, xrView);
+    }
+
     if (this.hitSource) {
       const hits = frame.getHitTestResults(this.hitSource);
       if (hits && hits.length) {
@@ -678,6 +824,7 @@ export class ArScene {
         em.setValue('blink', blink);
         this._pose(t, t.time, t.speaking ? t.vol : 0);
         this._samiProximity(t, cam, dt);
+        this._stepLocomotion(t, cam, dt);
         this._lookAtUser(t, cam);
         t.vrm.update(dt);
         const ring = t.ring.userData.ring;

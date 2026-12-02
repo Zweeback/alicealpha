@@ -3,6 +3,7 @@ import { ArScene } from './scene.js';
 import { Voice } from '../voice.js';
 import { Brain } from '../brain.js';
 import { PERSONAS, GREETING, PREPARED } from './personas.js';
+import { pathClearsBox, TABLE_BOX } from './scan/index.js';
 
 const NAMES = { alice: 'Alice', sami: 'Sami Elisa Cooper' };
 const SRC_LABEL = {
@@ -29,6 +30,8 @@ export default function App() {
   const [llmProg, setLlmProg] = useState(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
+  const [scan, setScan] = useState({ mode: 'idle', progress: 0, message: '', frames: 0, triangles: 0, seats: 0, ready: false, hasStored: false, saved: false });
+
 
   useEffect(() => {
     const scene = new ArScene(canvasRef.current, overlayRef.current);
@@ -40,13 +43,43 @@ export default function App() {
       setPlacing(scene.placing);
       setSelected(scene.selected);
       setXr((o) => ({ ...o, on: !!scene.xrSession, granted: scene.features.granted || [], supported: !!(scene.features.supported) }));
+      if (scene.scan) setScan(scene.scan.status());
     };
     const ro = new ResizeObserver(() => {
       const r = stageRef.current.getBoundingClientRect();
       scene.resize(Math.round(r.width), Math.round(r.height), Math.min(window.devicePixelRatio || 1, 1.5));
     });
     ro.observe(stageRef.current);
-    scene.load().then(() => { setReady(true); window.__arReady = true; }).catch((e) => { setErr(String(e && e.message || e)); window.__arError = String(e); });
+    scene.load().then(async () => {
+      setReady(true); window.__arReady = true;
+      const q = new URLSearchParams(location.search);
+      if (q.get('scan') === 'replay') {
+        try {
+          const st = await scene.runSyntheticScan();
+          let idbError = null;
+          try { await scene.scan.save(); } catch (e) { idbError = String(e && e.message || e); }
+          const path = scene.scan.path(-1.4, 0.9, 1.3, 0.9) || scene.scan.path(-1.5, 0.2, 1.5, 0.2);
+          const seat = scene.scan.sitNear(-1.0, -1.2);
+          const snapA = scene.scan.snapToNav(-1.4, 0.9);
+          const snapB = scene.scan.snapToNav(1.3, 0.9);
+          window.__arScan = {
+            ok: !!(st && st.triangles > 100 && st.seats >= 1 && path && path.length > 2 && pathClearsBox(path, TABLE_BOX)),
+            ...st,
+            floorY: scene.scan.nav && scene.scan.nav.floorY,
+            snapA, snapB,
+            pathPoints: path ? path.length : 0,
+            pathClearsTable: pathClearsBox(path, TABLE_BOX),
+            seat,
+            idbError,
+            vrmBytes: scene.vrmBytes,
+          };
+          setScan(scene.scan.status());
+        } catch (e) {
+          window.__arScan = { ok: false, error: String(e && e.message || e) };
+        }
+      }
+    }).catch((e) => { setErr(String(e && e.message || e)); window.__arError = String(e); });
+
     scene.probeXr().then((p) => setXr((o) => ({ ...o, supported: !!p.immersiveAr, probe: p })));
     brain.probeHealth().then((h) => setAi(h.operational ? { mode: 'server', detail: h.provider || '' } : { mode: 'none', detail: brain.webgpu() ? 'webgpu' : 'nowebgpu' }));
     window.__ar = { scene, voice, brain, R };
@@ -153,7 +186,46 @@ export default function App() {
 
   const submit = (e) => { e.preventDefault(); const v = text.trim(); if (!v || busy) return; setText(''); turn(v); };
 
+  const startScan = async () => {
+    const st = R.current.scene;
+    if (xr.on) {
+      const cam = st._cam();
+      st.scan.startCapture({ x: cam.position.x, y: 0, z: cam.position.z });
+      setNote('Raumscannen läuft. Geh langsam durch die Wohnung. Dann „Scan fertig“.');
+    } else {
+      setNote('Kein Tiefensensor — spiele eine Demo-Wohnung als Tiefen-Replay ab.');
+      try {
+        await st.runSyntheticScan();
+        setNote('Demo-Wohnung steht. Die Avatare laufen um die Möbel und setzen sich auf Sitzflächen.');
+      } catch (e) { setNote('Replay fehlgeschlagen: ' + (e && e.message || e)); }
+    }
+    setScan(st.scan.status());
+  };
+  const finishScan = () => {
+    R.current.scene.scan.stopCapture();
+    setScan(R.current.scene.scan.status());
+  };
+  const saveScan = async () => {
+    try { await R.current.scene.scan.save(); setNote('Wohnung auf diesem Gerät gespeichert.'); }
+    catch (e) { setNote('Speichern: ' + (e && e.message || e)); }
+    setScan(R.current.scene.scan.status());
+  };
+  const loadScan = async () => {
+    try {
+      await R.current.scene.scan.load();
+      R.current.scene._hideFakeForScan();
+      setNote('Gespeicherte Wohnung geladen. „Referenz tippen“, dann denselben Punkt im Raum wählen.');
+    } catch (e) { setNote('Laden: ' + (e && e.message || e)); }
+    setScan(R.current.scene.scan.status());
+  };
+  const relocalize = () => {
+    try { R.current.scene.scan.beginRelocalize(); setNote('Tippe den Referenzpunkt an.'); }
+    catch (e) { setNote(String(e && e.message || e)); }
+    setScan(R.current.scene.scan.status());
+  };
+
   const downloadScan = () => {
+
     const txt = R.current.scene.exportScan();
     const blob = new Blob([txt], { type: 'text/plain' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'alice-ar-scan.xyz'; a.click();
@@ -164,7 +236,9 @@ export default function App() {
     : ai.mode === 'webllm' ? `KI: lokal · ${ai.detail}`
     : ai.mode === 'pruefe' ? 'KI: wird geprüft …' : 'Keine KI – vorbereitete Sätze';
 
-  const hint = !placed.alice && !placed.sami
+  const hint = scan.mode === 'relocalize' ? 'Tippe den Referenzpunkt im Raum an, um die gespeicherte Wohnung auszurichten.'
+    : scan.mode === 'capturing' ? (scan.message || 'Geh langsam durch den Raum, damit Tiefe und Pose verschmelzen.')
+    : !placed.alice && !placed.sami
     ? (xr.on ? 'Tippe auf den Boden, um Alice zu platzieren.' : 'Klicke auf den Boden, um Alice zu platzieren (oder „Beide platzieren“).')
     : !placed.sami ? (xr.on ? 'Tippe noch einmal, um Sami zu platzieren.' : 'Klicke noch einmal, um Sami zu platzieren.')
     : selected ? `${NAMES[selected]} ist angesprochen. Schreib oder sprich.` : 'Tippe eine Figur an, um sie anzusprechen, oder schreib einfach.';
@@ -176,6 +250,9 @@ export default function App() {
         <div className="chips">
           <span className="chip">{xr.on ? 'Pass-Through läuft' : xr.supported ? 'AR bereit' : 'Vorschau (kein AR-Gerät)'}</span>
           <span className="chip ai">{aiChip}</span>
+          {scan.mode !== 'idle' && (
+            <span className="chip scan">{scan.ready ? `Wohnung · ${scan.seats} Sitzflächen` : scan.message || `Scan ${Math.round((scan.progress || 0) * 100)} %`}</span>
+          )}
         </div>
         <a className="back" href="/twins/">zum Anruf</a>
       </header>
@@ -211,8 +288,16 @@ export default function App() {
           {xr.on && <button className="ctl" onClick={() => R.current.scene.endXr()}>AR beenden</button>}
           {!placed.alice && <button className="ctl" onClick={() => R.current.scene.autoPlace()} disabled={!ready}>Beide platzieren</button>}
           <button className={`ctl ${listening ? 'on' : ''}`} onClick={toggleMic} disabled={!placed.alice}>Mikro</button>
+          {scan.mode !== 'capturing' && <button className="ctl go" onClick={startScan} disabled={!ready}>{xr.on ? 'Raum scannen' : 'Wohnung (Demo-Scan)'}</button>}
+          {scan.mode === 'capturing' && <button className="ctl go" onClick={finishScan}>Scan fertig</button>}
+          {scan.ready && <button className="ctl" onClick={saveScan}>Wohnung merken</button>}
+          {scan.hasStored && <button className="ctl" onClick={loadScan}>Wohnung laden</button>}
+          {scan.ready && <button className={`ctl ${scan.mode === 'relocalize' ? 'on' : ''}`} onClick={relocalize}>Referenz tippen</button>}
           <button className="ctl" onClick={downloadScan} disabled={!ready}>Scan exportieren</button>
         </div>
+        {(scan.mode === 'capturing' || scan.mode === 'building') && (
+          <div className="scanbar"><i style={{ width: `${Math.round((scan.progress || 0) * 100)}%` }} /><span>{scan.message}</span></div>
+        )}
         {ai.mode === 'none' && (
           <div className="llm">
             {llmProg ? <span>Lokale KI lädt: {Math.round(llmProg.p * 100)} % · {(llmProg.t || '').slice(0, 60)}</span>
@@ -221,7 +306,7 @@ export default function App() {
           </div>
         )}
         {note && <div className="note" onClick={() => setNote('')}>{note}</div>}
-        <p className="fine">WebXR · Pixel 9a (Chrome, ARCore) oder Quest 3 (Meta-Browser). Ohne Headset siehst du einen nachgebildeten Raumscan. Die VRM-Datei bleibt unverändert.</p>
+        <p className="fine">WebXR · Pixel 9a (Chrome, ARCore, Tiefensensor) oder Quest 3. „Raum scannen“ fusioniert Tiefe und Posen zu einem Wohnungs-Mesh; die Avatare laufen darum, meiden Möbel und setzen sich auf Sitzflächen. Ohne Sensor gibt es ein Tiefen-Replay. Die VRM-Datei bleibt unverändert.</p>
       </footer>
     </div>
   );
