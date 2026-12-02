@@ -1,0 +1,68 @@
+name: twins-ar-scan
+
+on:
+  pull_request:
+    paths:
+      - 'apps/twins/**'
+      - 'public/twins/**'
+      - 'docs/ar-twins/**'
+      - '.github/workflows/twins-ar-scan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build twins (call + AR)
+        working-directory: apps/twins
+        run: npm ci && npm run build
+      - name: Install Playwright Chromium
+        run: npm install --no-save playwright@1.55.0 && npx playwright install --with-deps chromium
+      - name: Replay synthetic depth and capture proof
+        run: |
+          python3 -m http.server 4177 --directory public >/tmp/ar-scan-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4177/twins/ar/ >/dev/null && break; sleep 1; done
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          const fs = require('fs');
+          (async () => {
+            const browser = await chromium.launch({
+              headless: true,
+              args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'],
+            });
+            const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+            const errors = [];
+            page.on('pageerror', (e) => errors.push('pageerror:' + String(e)));
+            page.on('console', (m) => { if (m.type() === 'error') errors.push('console:' + m.text()); });
+            await page.goto('http://127.0.0.1:4177/twins/ar/?place=auto&scan=replay', { waitUntil: 'domcontentloaded', timeout: 60000 });
+            await page.waitForFunction(() => window.__arReady === true || !!window.__arError, null, { timeout: 180000 });
+            if (await page.evaluate(() => window.__arError)) throw new Error(await page.evaluate(() => window.__arError));
+            await page.waitForFunction(() => window.__arScan, null, { timeout: 180000 });
+            const result = await page.evaluate(() => window.__arScan);
+            await page.waitForTimeout(2500);
+            fs.mkdirSync('ar-scan-proof', { recursive: true });
+            await page.screenshot({ path: 'ar-scan-proof/replay_placed.png' });
+            result.errors = errors;
+            result.vrmBytes = await page.evaluate(() => window.__ar && window.__ar.scene && window.__ar.scene.vrmBytes);
+            fs.writeFileSync('ar-scan-proof/result.json', JSON.stringify(result, null, 2));
+            if (!result.ok) throw new Error('synthetic scan proof failed: ' + JSON.stringify(result));
+            if (!(result.triangles > 100)) throw new Error('too few triangles: ' + result.triangles);
+            if (!(result.seats >= 1)) throw new Error('no seat surfaces');
+            if (!result.pathClearsTable) throw new Error('path does not clear the table');
+            if (!(result.pathPoints > 2)) throw new Error('path too short');
+            await browser.close();
+          })();
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: twins-ar-scan
+          path: ar-scan-proof/

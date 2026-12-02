@@ -2,6 +2,8 @@
 
 Stand: 2. Dezember 2026, Europe/Berlin. Live-Ziel: https://alicealpha.onrender.com/twins/ar/
 
+PR 164 (Passthrough-MVP) ist auf `main` (Merge `47264ab`). Health-Revision auf Render stimmte mit diesem SHA überein, Titel `/twins/ar/` „Alice & Sami · AR“. Pixel-Vorschau (GitHub Pages, unabhängig von Render): https://zweeback.github.io/alice-twins-ar-preview/twins/ar/
+
 WebXR im Browser, keine App-Installation. Die bestehende Anruf-Seite `/twins/` bleibt. Die VRM-Datei, `/alice/`, `/minimal/`, die INK-UI und PR 147 werden nicht verändert. Der Branch `twins-webrtc-proof` bleibt liegen.
 
 ## 1. Was gebaut wurde
@@ -13,7 +15,7 @@ WebXR im Browser, keine App-Installation. Die bestehende Anruf-Seite `/twins/` b
 5. **Sami Elisa Cooper:** schwarzes Haar, dunkleres Outfit, langsamere/tiefere Stimme. Schaut zur Kamera. Kommt nur näher, wenn sie angesprochen wurde oder die Nutzerin / der Nutzer näher als etwa 1,5 m ist; sonst hält sie etwa 2,1 m Abstand. Kein expliziter Inhalt.
 6. **Scan-Basis:** in AR optionale WebXR-Features (hit-test, plane-detection, depth-sensing, mesh-detection, anchors, dom-overlay, local-floor), dargestellt als blasses lila Drahtgitter / Punktewolke. Auf dem Desktop ein nachgebildeter Raumscan (Boden, Wände, Möbel, Punkte, Netz), damit die Seite ohne Headset nutzbar ist.
 7. Platzieren per Klick/Tipp auf den Boden (Hit-Test in AR). Auswahl per Tipp auf die Figur. Text und Mikro (Web Speech) über das DOM-Overlay.
-8. Scan-Export als einfaches XYZ (aktueller Stand: die sichtbare Punktewolke; keine volle Mesh-Pipeline).
+8. Scan-Export als XYZ bleibt. Zusätzlich: Wohnungs-Scan (zweite Ausbaustufe, siehe Abschnitt 8).
 9. Drei GitHub-Issues (Label `jules`):
    - https://github.com/Zweeback/alicealpha/issues/161 Quest 3 mesh-detection polish
    - https://github.com/Zweeback/alicealpha/issues/162 Sami proximity tuning
@@ -76,7 +78,7 @@ Jeder aktuelle Desktop-Browser zeigt den nachgebildeten Raumscan. „Beide platz
 - **Kein echtes AR-Gerät in dieser Umgebung.** Headless-Chrome auf der Build-Box kann `immersive-ar` nicht starten (und die Box-Chrome-Richtlinie blockiert außerdem WebRTC-ICE). Echter Gerätebeweis braucht Benjamin mit Pixel 9a oder Quest 3.
 - **Server-Chat liefert keinen Provider** (`chat.operational: false`). Gespräch fällt auf vorbereitete Sätze zurück, bis ein kostenloser Schlüssel steht oder WebLLM im Gerät geladen wird.
 - **WebLLM** braucht WebGPU und lädt ~1 GB. Auf vielen Handys und auf der Quest unsicher; Button ist da, aber nicht überall lauffähig.
-- **GitHub-CLI-Token** war in dieser Session ungültig (`GITHUB_TOKEN` 401). Push/PR/Issues liefen über den GitHub-Connector, sofern er angemeldet blieb. Wenn der Connector fehlschlägt, ist das ein Auth-Blocker (Human-in-the-Loop).
+- **GitHub-CLI:** `GITHUB_TOKEN` in der Umgebung kann ein ungültiges Token sein und die Geräte-Anmeldung überschreiben. Immer `env -u GITHUB_TOKEN -u GH_TOKEN` vor `gh`/`git` nutzen.
 - Mesh-Detection, Depth und Anchors sind geräteabhängig. Fehlen sie, bleibt Hit-Test + lila Gitter der Fallback-Scan bzw. die Desktop-Vorschau.
 
 ## 6. Nächste Schritte nach dem ersten laufenden Stand
@@ -84,10 +86,44 @@ Jeder aktuelle Desktop-Browser zeigt den nachgebildeten Raumscan. „Beide platz
 1. Benjamin öffnet die Live-URL auf dem Pixel 9a und/oder der Quest 3 und prüft Pass-Through, Platzieren, Nähe von Sami.
 2. Copilot/Jules an den drei Issues arbeiten lassen (Mesh-Politur, Nähe-Feintuning, robuster Scan-Export).
 3. Wenn ein kostenloser Chat-Provider auf dem Server liegt, die echte Gesprächskette auf dem Gerät prüfen (Piper im Browser).
-4. Optional: Raumscan dauerhaft verankern (Cloud-Anchors sind nicht Teil dieses MVP und oft nicht kostenlos).
+4. Wohnungs-Scan (Abschnitt 8): auf dem Pixel mit Tiefensensor den Raum gehen, Mesh merken, Avatare darin laufen lassen.
 
 ## 7. Dateien
 
 - Quelle: `apps/twins/src/ar/*`, Einstieg `apps/twins/ar/index.html`
 - Auslieferung: `public/twins/ar/`
 - Geteilt mit dem Anruf: Lip-Sync, Stimme, Brain, VRM-Pfad `/alice/alice.vrm`
+
+
+## 8. Wohnungs-Scan (zweite Ausbaustufe, Android zuerst)
+
+Ziel: Die Avatare bewegen sich in der *gescannten Wohnung* — um Möbel herum, auf den Boden, setzen sich auf Sitzflächen.
+
+### Pipeline
+
+1. **Aufnahme:** WebXR `depth-sensing` (CPU, typisch Pixel + ARCore in Chrome) liefert pro Frame eine Tiefenkarte plus die Viewer-Pose. Ohne Sensor (Desktop, Headless) gibt es ein **synthetisches Tiefen-Replay** einer Demo-Wohnung (`?scan=replay` oder Knopf „Wohnung (Demo-Scan)“).
+2. **TSDF:** Die Tiefenpunkte werden mit der Kamerapose in ein truncates Signed-Distance-Volumen integriert (Voxel typisch 6 cm).
+3. **Marching Cubes** erzeugt ein Raum-Mesh (lila Drahtgitter + leichtes Volumen). Dasselbe Mesh schreibt Tiefe und dient als **Occluder** (Avatare verschwinden hinter Sofa/Tisch). Zusätzlich wird, wenn Depth läuft, ein grobes Live-Tiefennetz als Occluder aktualisiert.
+4. **Navmesh:** Horizontalflächen nahe der Bodenebene sind begehbar; Erhebungen zwischen etwa 18 cm und 1,15 m blockieren (Möbel). Fast waagerechte Flächen in Sitzhöhe (ca. 38–52 cm) werden als Sitzflächen erkannt.
+5. **Bewegung:** Alice und Sami laufen auf diesem Gitter, umgehen Möbel (A*). Sie setzen sich auf erkannte Sitzflächen. Sami behält in einer echten XR-Sitzung das bisherige Nähe-Verhalten, läuft den Weg aber auf dem Navmesh (nicht durch den Tisch).
+6. **Speichern:** Mesh, Navmesh und ein Referenzpunkt liegen in IndexedDB (`alice-ar-apartment`) auf diesem Gerät — kein Cloud-Anchor, kein kostenpflichtiger Dienst.
+7. **Neu ausrichten:** „Wohnung laden“, dann „Referenz tippen“ und denselben physischen Punkt antippen. Das gespeicherte Mesh wird an die neue XR-Ursprungslage geschoben.
+
+### Bedienung (Pixel 9a)
+
+1. https://alicealpha.onrender.com/twins/ar/ in Chrome, „AR starten“.
+2. Alice und Sami auf den Boden setzen.
+3. „Raum scannen“ — langsam durch die Wohnung gehen, auch hinters Sofa und um den Tisch. Die Leiste zeigt den Fortschritt (Frames + Abdeckung).
+4. „Scan fertig“. Das Mesh erscheint, die Avatare laufen und können sich setzen.
+5. Optional „Wohnung merken“. Beim nächsten Besuch „Wohnung laden“ und den Referenzpunkt (erster Bodentipp bzw. gewählter Punkt) erneut antippen.
+
+Desktop / Headless: „Wohnung (Demo-Scan)“ oder `/twins/ar/?place=auto&scan=replay`. Das Replay erzeugt dasselbe Mesh aus synthetischer Tiefe und prüft in CI, dass ein Weg um den Tisch herumführt und mindestens eine Sitzfläche existiert.
+
+### Beweis (ohne Headset)
+
+`?place=auto&scan=replay` in Headless-Chrome (SwiftShader). Ergebnis und Screenshot unter `alice-qa/beweis/…/ar-scan/` bzw. als Workflow-Artefakt `twins-ar-scan`. Echtes Pixel-AR und echte Tiefe sind hier nicht verifizierbar.
+
+### Dateien (zusätzlich)
+
+- `apps/twins/src/ar/scan/` — TSDF, Marching Cubes, Navmesh, IndexedDB, Replay, Occlusion
+- Einstieg bleibt `apps/twins/src/ar/App.jsx` und `scene.js`

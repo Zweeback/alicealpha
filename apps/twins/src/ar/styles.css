@@ -47,3 +47,8 @@ button{font:inherit;cursor:pointer}
   .top{flex-wrap:wrap;row-gap:4px}.brand{font-size:13px}.chip{font-size:10.5px}.chips{width:100%;margin-left:0;order:3}
   .bubble{width:min(200px,48%)}.bubble .t{font-size:12.5px}
 }
+
+.chip.scan{background:rgba(80,200,140,.1);border-color:rgba(80,200,140,.3);color:#bfe9cf}
+.scanbar{position:relative;width:min(560px,100%);height:5px;background:#24192f;border-radius:3px;margin-top:2px}
+.scanbar i{display:block;height:100%;background:linear-gradient(90deg,#2dbf7a,#b35cff);border-radius:3px}
+.scanbar span{display:block;font-size:11px;color:#b6a3cf;text-align:center;margin-top:3px}

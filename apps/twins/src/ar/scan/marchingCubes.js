@@ -299,7 +299,7 @@ function lerp(a, b, t) { return a + (b - a) * t; }
 export function marchingCubes(vol) {
   const { dist, weight, nx, ny, nz, origin, res } = vol;
   const iso = vol.iso == null ? 0 : vol.iso;
-  const minW = vol.minWeight == null ? 0.5 : vol.minWeight;
+  const minW = vol.minWeight == null ? 2 : vol.minWeight;
   const idxOf = (x, y, z) => x + nx * (y + ny * z);
   const positions = [];
   const indices = [];

@@ -76,7 +76,7 @@ export class TsdfVolume {
         const d = depth[v * width + u];
         if (!(d > 0.2) || d > maxRange) continue;
         const cxm = (u - cx) / fx * d;
-        const cym = (v - cy) / fy * d;
+        const cym = (cy - v) / fy * d; // v = 0 is the top of the image, camera Y is up
         const czm = -d;
         const px = wx(cxm, cym, czm);
         const py = wy(cxm, cym, czm);

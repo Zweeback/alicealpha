@@ -43,15 +43,29 @@ export function buildNav(mesh, opts = {}) {
     flats.push({ a, b, c, ax, ay, az, bx, by, bz, cx, cy, cz, nyn, ymin, ymax, ymid, area: len * 0.5 });
   }
 
-  const lowHoriz = flats.filter((f) => f.nyn > WALK_NY).sort((p, q) => p.ymid - q.ymid);
+  const lowHoriz = flats.filter((f) => f.nyn > WALK_NY);
   let floorY = 0;
   if (lowHoriz.length) {
-    // take the lowest dense band (ignore stray low noise)
-    const ys = lowHoriz.map((f) => f.ymid);
-    const band = [];
-    const y0 = ys[0];
-    for (const y of ys) if (y - y0 < 0.12) band.push(y); else break;
-    floorY = band[band.length >> 1] || ys[0];
+    // pick the 2 cm height band with the most horizontal area (the actual floor,
+    // not a stray lower shell from the TSDF).
+    const bins = new Map();
+    for (const f of lowHoriz) {
+      const b = Math.round(f.ymid / 0.02);
+      const rec = bins.get(b) || { area: 0, ys: [] };
+      rec.area += f.area;
+      rec.ys.push(f.ymid);
+      bins.set(b, rec);
+    }
+    let bestArea = 0;
+    for (const rec of bins.values()) if (rec.area > bestArea) bestArea = rec.area;
+    let best = null, bestMid = Infinity;
+    for (const rec of bins.values()) {
+      if (rec.area < bestArea * 0.5) continue;
+      const mid = rec.ys.reduce((s, y) => s + y, 0) / rec.ys.length;
+      if (mid < bestMid) { best = rec; bestMid = mid; }
+    }
+    const ys = best.ys.sort((a, b) => a - b);
+    floorY = ys[ys.length >> 1];
   }
 
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -85,10 +99,10 @@ export function buildNav(mesh, opts = {}) {
         const x = f.ax * u + f.bx * s + f.cx * t;
         const y = f.ay * u + f.by * s + f.cy * t;
         const z = f.az * u + f.bz * s + f.cz * t;
-        if (f.nyn > WALK_NY && Math.abs(y - floorY) < 0.1) {
+        if (f.nyn > WALK_NY && Math.abs(y - floorY) < 0.14) {
           put(x, z, (id) => { walk[id] = 1; });
         }
-        if (y > floorY + FURN_LO && y < floorY + FURN_HI && f.nyn < 0.85) {
+        if (y > floorY + FURN_LO && y < floorY + FURN_HI && f.nyn < 0.55) {
           put(x, z, (id) => { occ[id] = 1; });
         }
         if (f.nyn > WALK_NY && y >= floorY + SEAT_LO && y <= floorY + SEAT_HI) {
@@ -98,10 +112,23 @@ export function buildNav(mesh, opts = {}) {
     }
   }
 
-  // furniture blocks walking
+  // shrink fat TSDF furniture by one cell so corridors stay open, then block walking
+  const occ2 = new Uint8Array(occ);
+  for (let iz = 1; iz < gz - 1; iz++) {
+    for (let ix = 1; ix < gx - 1; ix++) {
+      const id = ix + iz * gx;
+      if (!occ[id]) continue;
+      let n = 0;
+      if (!occ[id - 1]) n++;
+      if (!occ[id + 1]) n++;
+      if (!occ[id - gx]) n++;
+      if (!occ[id + gx]) n++;
+      if (n >= 2) occ2[id] = 0;
+    }
+  }
   let blockers = 0, walkable = 0;
   for (let i = 0; i < walk.length; i++) {
-    if (occ[i]) { walk[i] = 0; blockers++; }
+    if (occ2[i]) { walk[i] = 0; blockers++; }
     else if (walk[i]) walkable++;
   }
 
@@ -129,7 +156,7 @@ export function buildNav(mesh, opts = {}) {
           stack.push(nid);
         }
       }
-      if (n < 3) continue; // ignore tiny blobs
+      if (n < 5) continue; // ignore tiny blobs
       const mx = minX + ((sx / n) + 0.5) * cell;
       const mz = minZ + ((sz / n) + 0.5) * cell;
       seats.push({ x: mx, y: floorY + 0.44, z: mz, cells: n });

@@ -36,8 +36,9 @@ export function makeApartmentScene() {
   const group = new THREE.Group();
   group.name = 'synthetic-apartment';
   const mat = new THREE.MeshBasicMaterial({ color: 0x8866aa, side: THREE.DoubleSide });
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(APARTMENT.floor.w, 0.04, APARTMENT.floor.d), mat);
-  floor.position.set(0, -0.02, 0);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(APARTMENT.floor.w, APARTMENT.floor.d, 1, 1), mat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, 0);
   floor.updateMatrixWorld(true);
   group.add(floor);
   for (const w of APARTMENT.walls) group.add(boxMesh(w, mat));
@@ -109,7 +110,7 @@ export function fuseSyntheticApartment(opts = {}) {
     origin: [-2.1, -0.2, -2.1],
     size: [4.2, 2.5, 4.2],
     res: opts.res || 0.06,
-    mu: 0.09,
+    mu: 0.06,
   });
   const group = makeApartmentScene();
   const poses = cameraPoses();
