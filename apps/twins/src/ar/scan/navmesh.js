@@ -156,7 +156,7 @@ export function buildNav(mesh, opts = {}) {
           stack.push(nid);
         }
       }
-      if (n < 5) continue; // ignore tiny blobs
+      if (n < 12) continue; // ignore tiny blobs (TSDF wall-top noise), < ~0.12 m2
       const mx = minX + ((sx / n) + 0.5) * cell;
       const mz = minZ + ((sz / n) + 0.5) * cell;
       seats.push({ x: mx, y: floorY + 0.44, z: mz, cells: n });

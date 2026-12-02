@@ -87,6 +87,8 @@ export function renderDepth(group, pose, width, height) {
   ray.far = 8;
   const depth = new Float32Array(width * height);
   const ndc = new THREE.Vector2();
+  const fwd = new THREE.Vector3();
+  cam.getWorldDirection(fwd);
   const targets = [];
   group.traverse((o) => { if (o.isMesh) targets.push(o); });
   for (let v = 0; v < height; v++) {
@@ -94,7 +96,8 @@ export function renderDepth(group, pose, width, height) {
       ndc.set(((u + 0.5) / width) * 2 - 1, -(((v + 0.5) / height) * 2 - 1));
       ray.setFromCamera(ndc, cam);
       const hits = ray.intersectObjects(targets, false);
-      if (hits.length) depth[v * width + u] = hits[0].distance;
+      // WebXR depth (and TsdfVolume.integrate) expects planar Z depth, not ray length
+      if (hits.length) depth[v * width + u] = hits[0].distance * ray.ray.direction.dot(fwd);
     }
   }
   return { depth, cam };
