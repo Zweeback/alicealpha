@@ -8,7 +8,9 @@ const BASE = import.meta.env.BASE_URL;
 export const VOICE_STYLE = {
   alice: { rate: 1.05, lowpass: 9000, echo: 0.0 },
   lisa: { rate: 0.87, lowpass: 4600, echo: 0.2 },
+  sami: { rate: 0.78, lowpass: 4000, echo: 0.16 },  // slower, lower, calm
 };
+const DEFAULT_STYLE = { rate: 1.0, lowpass: 8000, echo: 0.0 };
 
 export class Voice {
   constructor(engine) { this.engine = engine; this.ac = null; this.cache = {}; this.piperP = null; this.token = 0; this.active = null; this.onPiperProgress = null; }
@@ -21,7 +23,7 @@ export class Voice {
     this.direct = false;
     this.chains = {};
     for (const t of this.engine.twins) {
-      const st = VOICE_STYLE[t.id];
+      const st = VOICE_STYLE[t.id] || t.voice || DEFAULT_STYLE;
       const input = ac.createGain();
       const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = st.lowpass;
       const an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0;

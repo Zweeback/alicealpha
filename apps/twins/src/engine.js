@@ -27,7 +27,7 @@ function glowTexture(inner = 'rgba(255,255,255,1)', mid = 'rgba(190,110,255,0.35
 // ---------- shader snippets for runtime tinting (hair, eyes, outfit) ----------
 const HSV = `
 vec3 tw_rgb2hsv(vec3 c){ vec4 K=vec4(0.,-1./3.,2./3.,-1.); vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));
-  vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r)); float d=q.x-min(q.w,q.y); float e=1e-6;
+  vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r)); float d=q.x-min(q.w,q.y); float e=1.0/1000000.0;
   return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)), d/(q.x+e), q.x); }
 vec3 tw_hsv2rgb(vec3 c){ vec4 K=vec4(1.,2./3.,1./3.,3.); vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www); return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y); }
 `;
@@ -90,9 +90,9 @@ ${HSV}`)
   float faceOval = 1.0 - smoothstep(0.05, 0.075, length((vWP.xy - vec2(uHX, uEyeY - 0.045)) * vec2(1.3, 0.72)));
   hairM *= 1.0 - faceOval * (1.0 - smoothstep(uEyeY + 0.01, uEyeY + 0.04, vWP.y));
   // neck, choker and chest centre are never hair
-  hairM *= 1.0 - (1.0 - smoothstep(0.040, 0.052, abs(vWP.x - uHX))) * (1.0 - smoothstep(uNeckY - 0.02, uNeckY + 0.0, vWP.y));
+  hairM *= 1.0 - (1.0 - smoothstep(0.04, 0.052, abs(vWP.x - uHX))) * (1.0 - smoothstep(uNeckY - 0.02, uNeckY + 0.0, vWP.y));
   vec3 blonde = vec3(0.96, 0.90, 0.78) * (0.40 + 0.70 * pow(h.z, 0.9));
-  vec3 black  = vec3(0.040, 0.038, 0.052) * (0.45 + 1.4 * h.z) + vec3(0.004, 0.0, 0.016);
+  vec3 black  = vec3(0.04, 0.038, 0.052) * (0.45 + 1.4 * h.z) + vec3(0.004, 0.0, 0.016);
   vec3 hairC = mix(blonde, black, uHairMode);
   // blue iris -> twin colour
   float irisM = smoothstep(0.48, 0.52, h.x) * (1.0 - smoothstep(0.64, 0.68, h.x)) * smoothstep(0.14, 0.26, h.y);

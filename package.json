@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "server": "node server/index.js",
-    "build": "vite build",
+    "build:twins": "npm ci --prefix apps/twins && npm run build --prefix apps/twins",
+    "build": "npm run build:twins && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest",
     "test:run": "vitest run && npm run test:asset",

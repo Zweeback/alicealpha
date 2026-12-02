@@ -1,0 +1,58 @@
+name: twins-ar-fallback
+
+on:
+  pull_request:
+    paths:
+      - 'apps/twins/**'
+      - 'public/twins/**'
+      - 'docs/ar-twins/**'
+      - '.github/workflows/twins-ar-fallback.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fallback-shot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build twins (call + AR)
+        working-directory: apps/twins
+        run: npm ci && npm run build
+      - name: Install Playwright Chromium
+        run: npm install --no-save playwright@1.55.0 && npx playwright install --with-deps chromium
+      - name: Preview public/ and capture fallback
+        run: |
+          python3 -m http.server 4177 --directory public >/tmp/ar-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4177/twins/ar/ >/dev/null && break; sleep 1; done
+          node <<'NODE'
+          const { chromium } = require('playwright');
+          const fs = require('fs');
+          (async () => {
+            const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'] });
+            const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+            const errors = [];
+            page.on('pageerror', (e) => errors.push(String(e)));
+            await page.goto('http://127.0.0.1:4177/twins/ar/?place=auto', { waitUntil: 'domcontentloaded' });
+            await page.waitForFunction(() => window.__arReady === true || !!window.__arError, null, { timeout: 180000 });
+            if (await page.evaluate(() => window.__arError)) throw new Error(await page.evaluate(() => window.__arError));
+            await page.waitForTimeout(2500);
+            fs.mkdirSync('ar-proof', { recursive: true });
+            await page.screenshot({ path: 'ar-proof/fallback_placed.png' });
+            const xr = await page.evaluate(() => window.__ar.scene.features);
+            const placed = await page.evaluate(() => window.__ar.scene.twins.map((t) => ({ id: t.id, placed: t.placed })));
+            fs.writeFileSync('ar-proof/result.json', JSON.stringify({ xr, placed, errors, vrmBytes: await page.evaluate(() => window.__ar.scene.vrmBytes) }, null, 2));
+            if (!placed.every((t) => t.placed)) throw new Error('avatars not placed');
+            await browser.close();
+          })();
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: twins-ar-fallback
+          path: ar-proof/

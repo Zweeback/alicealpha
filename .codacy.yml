@@ -1,0 +1,6 @@
+---
+# Minified Vite output under public/twins/assets is generated at build time.
+# Codacy otherwise flags compressor spellings (leading-dot decimals, 1e-6, 0.040).
+exclude_paths:
+  - public/twins/assets/**
+  - public/twins/audio/**

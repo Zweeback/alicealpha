@@ -242,6 +242,7 @@ export default function App() {
               <button className="callbtn" onClick={startCall} aria-label="Anrufen">{Icon.call()}<span>{phase === 'ended' ? 'Neu anrufen' : 'Anrufen'}</span></button>
             )}
             <small>3D-Avatare im Browser · Bild und Ton laufen über eine echte WebRTC-Verbindung · Kamera bleibt aus, bis du AR einschaltest</small>
+            <p className="arlink"><a href="/twins/ar/">Beide im echten Raum: AR-Vorschau (WebXR)</a></p>
           </div>
         )}
       </main>

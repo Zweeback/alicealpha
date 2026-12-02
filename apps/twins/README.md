@@ -16,3 +16,11 @@ Bauen (schreibt nach `public/twins/`, das der bestehende Render-Dienst ausliefer
 ```
 cd apps/twins && npm ci && npm run build
 ```
+
+## AR-Passthrough (`/twins/ar/`)
+
+Live: https://alicealpha.onrender.com/twins/ar/
+
+WebXR `immersive-ar` (Hit-Test, optionale Ebenen/Meshes/Tiefe/Anker, DOM-Overlay). Alice (rotes Haar, blaue Augen) und Sami Elisa Cooper (schwarzes Haar, langsame Stimme, selektive Nähe) stehen in derselben gescannten Szene. Ohne Headset: 3D-Vorschau mit nachgebildetem Raumscan.
+
+Schritte, Geräteanleitung (Pixel 9a, Quest 3) und Blocker: `docs/ar-twins/STEPS.md`.
