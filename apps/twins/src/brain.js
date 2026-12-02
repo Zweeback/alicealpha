@@ -10,7 +10,8 @@ export function clean(t) {
 }
 
 export class Brain {
-  constructor() { this.serverDownUntil = 0; this.server = null; this.webllm = null; this.webllmState = 'off'; this.onState = null; }
+  constructor(personas = null) { this.personas = personas; this.serverDownUntil = 0; this.server = null; this.webllm = null; this.webllmState = 'off'; this.onState = null; }
+  P(id) { return (this.personas || PERSONAS)[id] || { name: id, system: '', hint: '' }; }
   async probeHealth() {
     try {
       const r = await fetch('/api/health', { cache: 'no-store' }); const h = await r.json();
@@ -40,7 +41,7 @@ export class Brain {
     const out = [];
     for (const m of transcript.slice(-10)) {
       if (m.who === id) out.push({ role: 'assistant', content: m.text });
-      else out.push({ role: 'user', content: `${m.who === 'user' ? 'Benjamin' : PERSONAS[m.who].name}: ${m.text}` });
+      else out.push({ role: 'user', content: `${m.who === 'user' ? 'Benjamin' : this.P(m.who).name}: ${m.text}` });
     }
     // merge consecutive user turns (some chat templates require alternation)
     const merged = [];
@@ -48,7 +49,7 @@ export class Brain {
     return merged;
   }
   async reply(id, transcript) {
-    const P = PERSONAS[id];
+    const P = this.P(id);
     const msgs = this.messagesFor(id, transcript);
     if (Date.now() > this.serverDownUntil) {
       try {
