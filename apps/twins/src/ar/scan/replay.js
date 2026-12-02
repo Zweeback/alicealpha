@@ -35,7 +35,7 @@ function boxMesh({ x, y, z, w, h, d }, mat) {
 export function makeApartmentScene() {
   const group = new THREE.Group();
   group.name = 'synthetic-apartment';
-  const mat = new THREE.MeshBasicMaterial({ color: 0x8866aa, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ color: '#8866aa', side: THREE.DoubleSide });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(APARTMENT.floor.w, APARTMENT.floor.d, 1, 1), mat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, 0);

@@ -25,7 +25,7 @@ export function makeWireRoom(geometry) {
   const solid = new THREE.Mesh(
     geometry,
     new THREE.MeshStandardMaterial({
-      color: 0x2a1540,
+      color: "#2a1540",
       transparent: true,
       opacity: 0.22,
       roughness: 0.9,
@@ -36,7 +36,7 @@ export function makeWireRoom(geometry) {
   solid.renderOrder = -1;
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(geometry, 25),
-    new THREE.LineBasicMaterial({ color: 0xb35cff, transparent: true, opacity: 0.45, depthWrite: false }),
+    new THREE.LineBasicMaterial({ color: "#b35cff", transparent: true, opacity: 0.45, depthWrite: false }),
   );
   const g = new THREE.Group();
   g.name = 'room-mesh';
