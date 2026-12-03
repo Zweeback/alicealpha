@@ -315,9 +315,9 @@ export function marchingCubes(vol) {
     const [ax, ay, az] = CORNERS[ca];
     const [bx, by, bz] = CORNERS[cb];
     const t = Math.abs(vb - va) < 10 ** -8 ? 0.5 : (iso - va) / (vb - va);
-    const px = origin[0] + (ix + lerp(ax, bx, t)) * res;
-    const py = origin[1] + (iy + lerp(ay, by, t)) * res;
-    const pz = origin[2] + (iz + lerp(az, bz, t)) * res;
+    const px = origin[0] + (ix + 0.5 + lerp(ax, bx, t)) * res;
+    const py = origin[1] + (iy + 0.5 + lerp(ay, by, t)) * res;
+    const pz = origin[2] + (iz + 0.5 + lerp(az, bz, t)) * res;
     const gx0 = ix + ax, gy0 = iy + ay, gz0 = iz + az;
     const gx1 = ix + bx, gy1 = iy + by, gz1 = iz + bz;
     const loX = gx0 < gx1 || (gx0 === gx1 && (gy0 < gy1 || (gy0 === gy1 && gz0 <= gz1)));
