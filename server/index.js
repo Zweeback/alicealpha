@@ -1,4 +1,5 @@
 import express from 'express';
+import { installLiveTelemetry } from './liveTelemetry.js';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -24,6 +25,9 @@ const reportAgentGeneration = createAgentObservabilityReporter();
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+// Explicit opt-in; production is unchanged unless an operator enables this.
+if (process.env.ALICE_LIVE_TELEMETRY === 'public-staging') installLiveTelemetry(app);
 
 const realtimeBuckets = new Map();
 const chatBuckets = new Map();
