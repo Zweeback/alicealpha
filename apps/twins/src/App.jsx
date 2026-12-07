@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { TwinsEngine } from './engine.js';
 import { Voice } from './voice.js';
 import { Brain } from './brain.js';
+import { CallSession } from './callSession.js';
 import { startLoopback } from './rtc.js';
 import { GREETING, PREPARED } from './personas.js';
 
@@ -46,7 +47,7 @@ export default function App() {
   useEffect(() => {
     const engine = new TwinsEngine(canvasRef.current);
     const voice = new Voice(engine), brain = new Brain();
-    R.current = { engine, voice, brain, transcript: [], prepIdx: 0 };
+    R.current = { engine, voice, brain, transcript: [], prepIdx: 0, session: new CallSession() };
     engine.onProgress = (p) => setLoad(p);
     const ro = new ResizeObserver(() => {
       const r = stageRef.current.getBoundingClientRect();
@@ -65,13 +66,15 @@ export default function App() {
   useEffect(() => { if (phase !== 'call') return; const t = setInterval(() => setSecs((s) => s + 1), 1000); return () => clearInterval(t); }, [phase]);
   useEffect(() => {
     if (phase !== 'call' || !rtc.on) return;
-    const t = setInterval(async () => { const s = await R.current.rtc.stats(); window.__rtcStats = s; setRtc((o) => ({ ...o, s })); }, 1000);
+    const t = setInterval(async () => { const link = R.current.rtc; if (!link) return; const s = await link.stats().catch(() => null); if (!s || R.current.rtc !== link) return; window.__rtcStats = s; setRtc((o) => ({ ...o, s })); }, 1000);
     return () => clearInterval(t);
   }, [phase, rtc.on]);
 
   // ---- speaking ----
-  const speak = useCallback(async (id, line, source, provider) => {
-    const { voice } = R.current;
+  const speak = useCallback(async (id, line, source, provider, callId = R.current.callId) => {
+    const st = R.current; const { voice } = st;
+    const current = () => st.session.isCurrent(callId);
+    if (!current()) return;
     const label = SRC_LABEL[source] + (provider && source !== 'prepared' ? ` · ${provider}` : '');
     setCap((c) => ({ ...c, [id]: { text: line.text, label, source } }));
     setSpeaking(id);
@@ -79,45 +82,49 @@ export default function App() {
     try {
       if (line.file) buf = await voice.prepared(line.file);
       else {
-        voice.onPiperProgress = (p) => { if (p && p.total && p.loaded < p.total) setCap((c) => ({ ...c, [id]: { text: `Stimme wird einmalig geladen … ${Math.round(p.loaded / p.total * 100)} %`, label, source } })); };
+        voice.onPiperProgress = (p) => { if (current() && p && p.total && p.loaded < p.total) setCap((c) => ({ ...c, [id]: { text: `Stimme wird einmalig geladen … ${Math.round(p.loaded / p.total * 100)} %`, label, source } })); };
         buf = await voice.synth(line.text);
+        if (!current()) return;
         setCap((c) => ({ ...c, [id]: { text: line.text, label, source } }));
       }
     } catch (e) {
+      if (!current()) return;
       window.__ttsError = String(e && e.message || e);
       setCap((c) => ({ ...c, [id]: { text: line.text + ' (Stimme konnte nicht geladen werden)', label, source } }));
       await new Promise((r) => setTimeout(r, 1800));
     }
+    if (!current()) return;
     if (buf) await voice.play(id, buf);
+    if (!current()) return;
     setSpeaking((s) => (s === id ? null : s));
     R.current.transcript.push({ who: id, text: line.text });
     window.__lastLines = [...(window.__lastLines || []), { id, text: line.text, source }].slice(-10);
   }, []);
 
   const turn = useCallback(async (userText) => {
-    const st = R.current; if (st.busy) return; st.busy = true; setBusy(true);
+    const st = R.current; if (st.busy || !st.session.isCurrent(st.callId)) return; st.busy = true; setBusy(true);
     const myCall = st.callId;
     try {
       st.transcript.push({ who: 'user', text: userText });
       const prep = PREPARED[st.prepIdx++ % PREPARED.length];
       for (const id of ['alice', 'lisa']) {
-        if (st.callId !== myCall) break;
+        if (!st.session.isCurrent(myCall)) break;
         setCap((c) => ({ ...c, [id]: { text: '…', label: 'denkt nach', source: 'thinking' } }));
         let res = null;
         try { res = await st.brain.reply(id, st.transcript); } catch (e) { window.__brainError = String(e && e.message || e); }
         if (st.brain.serverDownUntil > Date.now() && ai.mode === 'server') setAi({ mode: 'none', detail: st.brain.webgpu() ? 'webgpu' : 'nowebgpu' });
-        if (st.callId !== myCall) break;
-        if (res) await speak(id, { text: res.text }, res.source, res.provider);
-        else await speak(id, { file: prep[id][0], text: prep[id][1] }, 'prepared');
+        if (!st.session.isCurrent(myCall)) break;
+        if (res) await speak(id, { text: res.text }, res.source, res.provider, myCall);
+        else await speak(id, { file: prep[id][0], text: prep[id][1] }, 'prepared', undefined, myCall);
       }
-    } finally { st.busy = false; setBusy(false); }
+    } finally { if (st.session.isCurrent(myCall)) { st.busy = false; setBusy(false); } }
   }, [speak, ai.mode]);
 
   // ---- call control ----
   const startCall = useCallback(async () => {
     const st = R.current; const { engine, voice } = st;
     voice.ensure();
-    st.callId = (st.callId || 0) + 1; st.transcript = []; setSecs(0); setCap({ alice: null, lisa: null });
+    st.callId = st.session.start(); voice.mix.gain.value = st.session.muted ? 0 : 1; st.transcript = []; setSecs(0); setCap({ alice: null, lisa: null });
     setPhase('call');
     voice.playDirect(true);   // audible right away; switched to the WebRTC path once it really carries media
     setRtc({ on: false, connecting: true });
@@ -127,28 +134,31 @@ export default function App() {
         const stream = engine.canvas.captureStream(30);
         for (const t of voice.dest.stream.getAudioTracks()) stream.addTrack(t);
         const link = await startLoopback(stream);
-        if (st.callId !== myCall) { link.close(); return; }
+        if (!st.session.isCurrent(myCall)) { link.close(); return; }
         st.rtc = link;
-        const v = videoRef.current; v.srcObject = link.remote; v.muted = !!st.spkMuted;
-        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });   // never block the call on autoplay
+        const v = videoRef.current; v.srcObject = link.remote; v.muted = st.session.muted;
+        try { await v.play(); } catch { v.muted = true; await v.play().catch(() => {}); }
+        if (!st.session.isCurrent(myCall)) { link.close(); return; }   // never block the call on autoplay
         await new Promise((res) => { const t0 = Date.now(); const iv = setInterval(() => { if (v.videoWidth > 0 || Date.now() - t0 > 5000) { clearInterval(iv); res(); } }, 100); });
+        if (!st.session.isCurrent(myCall)) { link.close(); return; }
         if (v.videoWidth > 0 && !v.muted) voice.playDirect(false);
         setRtc({ on: v.videoWidth > 0 }); window.__rtcOn = v.videoWidth > 0;
         if (!(v.videoWidth > 0)) { window.__rtcError = 'no-remote-frames'; setRtc({ on: false, error: 'keine Bilder' }); }
       } catch (e) {
+        if (!st.session.isCurrent(myCall)) return;
         window.__rtcError = String(e && e.message || e);
         setRtc({ on: false, error: String(e && e.message || e) });
       }
     })();
     st.busy = true; setBusy(true);
     try {
-      await speak('alice', { file: GREETING.alice[0], text: GREETING.alice[1] }, 'prepared');
-      await speak('lisa', { file: GREETING.lisa[0], text: GREETING.lisa[1] }, 'prepared');
-    } finally { st.busy = false; setBusy(false); }
+      await speak('alice', { file: GREETING.alice[0], text: GREETING.alice[1] }, 'prepared', undefined, myCall);
+      await speak('lisa', { file: GREETING.lisa[0], text: GREETING.lisa[1] }, 'prepared', undefined, myCall);
+    } finally { if (st.session.isCurrent(myCall)) { st.busy = false; setBusy(false); } }
   }, [speak]);
 
   const endCall = useCallback(() => {
-    const st = R.current; st.callId++;
+    const st = R.current; st.session.end(); st.busy = false; setBusy(false);
     st.voice.stop(); st.rtc && st.rtc.close(); st.rtc = null;
     if (st.rec) { try { st.rec.abort(); } catch (e) {} }
     if (ar) toggleAR();
@@ -156,7 +166,7 @@ export default function App() {
   }, [ar]);   // eslint-disable-line
 
   const toggleSpk = () => {
-    const v = videoRef.current, m = !spkMuted; setSpkMuted(m);
+    const v = videoRef.current, m = !R.current.session.muted; R.current.session.setMuted(m); setSpkMuted(m);
     if (v) v.muted = m || R.current.voice.direct; R.current.voice.mix && (R.current.voice.mix.gain.value = m ? 0 : 1);
   };
 
@@ -178,7 +188,9 @@ export default function App() {
     if (!SR) { setNote('Spracheingabe gibt es in diesem Browser nicht (Chrome/Edge können es). Schreib einfach.'); return; }
     if (listening) { try { st.rec.stop(); } catch (e) {} setListening(false); return; }
     const rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false;
+    const myCall = st.callId;
     rec.onresult = (e) => {
+      if (!st.session.isCurrent(myCall)) return;
       let fin = '', tmp = '';
       for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
       setText(fin || tmp);
