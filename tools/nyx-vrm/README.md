@@ -4,13 +4,13 @@ Zwei frei lizenzierte VRM-1.0-Avatare für das Dual-Prompt-Projekt (Nyx-A / Nyx-
 
 | Datei | Bytes | SHA-256 |
 |---|---|---|
-| Nyx-A.vrm | 15670556 | 40775aa649a7c6f06c7c72772a5da644969301da2c11b648df2b61d784d93afe |
-| Nyx-B.vrm | 14786928 | 613dc5d7ee643c8963cb97de0aeb6074e95f5a8f386ec90a91b6a5d25a71b8b1 |
+| Nyx-A.vrm | 15670552 | 9fd35334de1687a944fc4cd814b7c84fd05213ff75fba14fc72e8fafa60ccf7a |
+| Nyx-B.vrm | 14786920 | 6817061334a5dc37276e3775965206419195a376d8efb43ebfc63d1f0e636b54 |
 
 - **Nyx-A:** platinblonder Bob, eisblaue Augen, kühle Palette (Navy/Lavendel).
 - **Nyx-B:** lange schwarze Haare, hellbraune Augen, warm-dunkle Palette (Bordeaux/Schwarz).
 - Inhalt: 54 Humanoid-Knochen (inkl. Augen), 18 Ausdrücke (aa ih ou ee oh, blink/blinkLeft/blinkRight, happy angry sad relaxed surprised, neutral, look*), LookAt (Bone), Haar-Federknochen mit Kollidern, MToon-Materialien.
-- Meta: Autor „Bentropie“, avatarPermission everyone, allowModification, allowRedistribution true, personalNonProfit, Credit erforderlich.
+- Meta: Autor „Bentropie“, avatarPermission everyone, allowModification, allowRedistribution true, kommerzielle Nutzung erlaubt (commercialUsage corporation), Credit erforderlich.
 
 ## Herkunft / Lizenz
 - Basis-Mesh, Morph-Targets, Gesichtsausdrucks-Targets, Rig „game_engine“: MakeHuman / MPFB2 2.0.17.

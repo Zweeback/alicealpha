@@ -256,7 +256,7 @@ def setup_vrm(bm, rig, parts, look_center, chains):
     while len(m.authors): m.authors.remove(0)
     a = m.authors.add(); a.value = "Bentropie"
     m.copyright_information = "Base mesh, targets, rig and assets: MakeHuman / MPFB2 system assets (CC0 1.0)."
-    m.avatar_permission = "everyone"; m.commercial_usage = "personalNonProfit"; m.credit_notation = "required"
+    m.avatar_permission = "everyone"; m.commercial_usage = "corporation"; m.credit_notation = "required"
     m.allow_redistribution = True; m.modification = "allowModification"
     m.allow_excessively_violent_usage = False; m.allow_excessively_sexual_usage = False
     m.allow_political_or_religious_usage = False; m.allow_antisocial_or_hate_usage = False
