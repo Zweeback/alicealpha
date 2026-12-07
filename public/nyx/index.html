@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nyx-A / Nyx-B – VRM 1.0</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b12;color:#e8e6f0;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:linear-gradient(transparent,#0b0b12ee)}
+#ui button{background:#1d1b2b;color:#e8e6f0;border:1px solid #3b3756;border-radius:8px;padding:8px 12px;font-size:14px}
+#ui button.on{background:#5b3fd0;border-color:#8b74ff}
+#info{position:fixed;top:8px;left:10px;right:10px;font-size:12px;opacity:.85;white-space:pre-wrap}
+.lbl{position:fixed;top:40px;font-weight:600;font-size:15px}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.3/lib/three-vrm.module.min.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="info">Lade Nyx-A und Nyx-B …</div>
+<div id="ui">
+  <button data-who="both" class="on">Beide</button>
+  <button data-who="A">Nyx-A</button>
+  <button data-who="B">Nyx-B</button>
+  <span style="width:12px"></span>
+  <button data-e="aa">aa</button><button data-e="ih">ih</button><button data-e="ou">ou</button><button data-e="ee">ee</button><button data-e="oh">oh</button>
+  <button data-act="talk">Sprechen</button><button data-act="blink">Blinzeln</button>
+  <button data-e="happy">happy</button><button data-e="angry">angry</button><button data-e="sad">sad</button><button data-e="relaxed">relaxed</button><button data-e="surprised">surprised</button>
+  <button data-act="neutral">neutral</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+const q = new URLSearchParams(location.search);
+const info = document.getElementById('info');
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0b12);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.25, 0); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xdcd8ff, 0x302838, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.5, 3, 2.5); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9a7bff, 1.2); rim.position.set(-2, 2, -2); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(2.2, 64), new THREE.MeshStandardMaterial({ color: 0x15131f, roughness: 1 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+const shot = q.get('shot') || '';
+function placeCamera(mode) {
+  if (mode === '34') { camera.position.set(1.9, 1.5, 2.6); controls.target.set(0, 1.2, 0); }
+  else if (mode === 'closeA') { camera.position.set(-0.45, 1.53, 0.7); controls.target.set(-0.45, 1.5, 0); }
+  else if (mode === 'face') { camera.position.set(0, 1.5, 2.1); controls.target.set(0, 1.47, 0); }
+  else { camera.position.set(0, 1.35, 3.9); controls.target.set(0, 1.0, 0); }
+}
+placeCamera(shot);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
+const base = q.get('base') || './';
+const avatars = {};
+const lookTarget = new THREE.Object3D(); camera.add(lookTarget); scene.add(camera);
+
+async function load(id, file, x) {
+  const gltf = await loader.loadAsync(base + file);
+  const vrm = gltf.userData.vrm;
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons ? VRMUtils.combineSkeletons(gltf.scene) : null;
+  vrm.scene.position.x = x;
+  vrm.scene.traverse(o => { o.frustumCulled = false; });
+  if (vrm.lookAt && !q.get('nolook')) vrm.lookAt.target = lookTarget;
+  scene.add(vrm.scene);
+  avatars[id] = { vrm, x, t0: Math.random() * 10, nextBlink: 1 + Math.random() * 3, blinkT: -1, talk: 0, hold: {} };
+  return vrm;
+}
+
+const sel = () => (window.__who === 'A' ? ['A'] : window.__who === 'B' ? ['B'] : ['A', 'B']).filter(k => avatars[k]);
+window.__who = 'both';
+const VIS = ['aa', 'ih', 'ou', 'ee', 'oh'];
+function setHold(name, v) { for (const k of sel()) { const a = avatars[k]; a.hold = {}; if (name) a.hold[name] = v; } }
+document.querySelectorAll('#ui button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.who) { window.__who = b.dataset.who; document.querySelectorAll('[data-who]').forEach(x => x.classList.toggle('on', x === b)); return; }
+  if (b.dataset.e) { setHold(b.dataset.e, 1); for (const k of sel()) avatars[k].talk = 0; return; }
+  if (b.dataset.act === 'neutral') { setHold(null); for (const k of sel()) avatars[k].talk = 0; }
+  if (b.dataset.act === 'blink') for (const k of sel()) avatars[k].blinkT = 0;
+  if (b.dataset.act === 'talk') for (const k of sel()) { avatars[k].hold = {}; avatars[k].talk = 3.5; }
+}));
+window.__nyx = { avatars, setHold, sel };
+
+function pose(a, t) {
+  const h = a.vrm.humanoid; const g = n => h.getNormalizedBoneNode(n);
+  const br = Math.sin(t * 1.6 + a.t0) * 0.02;
+  g('leftUpperArm') && (g('leftUpperArm').rotation.z = -1.32 + br);
+  g('rightUpperArm') && (g('rightUpperArm').rotation.z = 1.32 - br);
+  g('leftLowerArm') && (g('leftLowerArm').rotation.z = -0.12);
+  g('rightLowerArm') && (g('rightLowerArm').rotation.z = 0.12);
+  g('spine') && (g('spine').rotation.x = br * 0.5);
+  g('neck') && (g('neck').rotation.y = Math.sin(t * 0.4 + a.t0) * 0.08);
+  g('hips') && (g('hips').rotation.y = Math.sin(t * 0.3 + a.t0) * 0.04);
+}
+
+const clock = new THREE.Clock(); let T = 0;
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); T += dt;
+  for (const a of Object.values(avatars)) {
+    const em = a.vrm.expressionManager;
+    pose(a, T);
+    for (const n of ['aa','ih','ou','ee','oh','happy','angry','sad','relaxed','surprised']) em.setValue(n, a.hold[n] || 0);
+    if (a.talk > 0) { a.talk -= dt; const s = Math.floor(T * 7) % VIS.length; const v = 0.5 + 0.5 * Math.abs(Math.sin(T * 14)); em.setValue(VIS[s], v); }
+    // blink
+    let bl = a.hold.blink || 0;
+    a.nextBlink -= dt; if (a.nextBlink <= 0 && a.blinkT < 0) { a.blinkT = 0; a.nextBlink = 2.5 + Math.random() * 3; }
+    if (a.blinkT >= 0) { a.blinkT += dt; const p = a.blinkT / 0.18; bl = Math.max(bl, p < 1 ? Math.sin(p * Math.PI) : 0); if (p >= 1) a.blinkT = -1; }
+    if (window.__forceBlink !== undefined) bl = window.__forceBlink;
+    em.setValue('blink', bl);
+    a.vrm.update(dt);
+  }
+  controls.update(); renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+try {
+  const [A, B] = await Promise.all([load('A', 'Nyx-A.vrm', -0.45), load('B', 'Nyx-B.vrm', 0.45)]);
+  const d = v => `${v.meta.name} · VRM ${v.meta.metaVersion} · ${Object.keys(v.humanoid.humanBones).length} Knochen · ${v.expressionManager.expressions.length} Ausdrücke · ${v.springBoneManager ? v.springBoneManager.joints.size : 0} Feder-Gelenke`;
+  info.textContent = d(A) + '\n' + d(B) + '\nLinks Nyx-A, rechts Nyx-B. Ziehen = drehen, Pinch = Zoom.';
+  window.__stats = [A, B].map(v => ({ name: v.meta.name, metaVersion: v.meta.metaVersion, humanBones: Object.keys(v.humanoid.humanBones), expressions: v.expressionManager.expressions.map(e => e.expressionName), springJoints: v.springBoneManager ? v.springBoneManager.joints.size : 0, lookAt: !!v.lookAt, authors: v.meta.authors, modification: v.meta.modification, allowRedistribution: v.meta.allowRedistribution }));
+  if (q.get('expr')) setHold(q.get('expr'), 1);
+  if (q.get('blink')) window.__forceBlink = 1;
+  tick();
+  setTimeout(() => { document.title = 'READY'; }, 1500);
+} catch (e) {
+  info.textContent = 'Fehler beim Laden: ' + (e && e.message || e);
+  document.title = 'ERROR'; console.error(e);
+}
+</script>
+</body>
+</html>
