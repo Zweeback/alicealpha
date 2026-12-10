@@ -171,9 +171,9 @@ function phys(m, o) {
 function pbrMaterial(m) {
   const n = m.name || '';
   if (m.isOutline || m.userData?.isOutline) return new THREE.MeshBasicMaterial({ visible: false });
-  if (/^Nyx-A-real_EyeIris/.test(n)) { m.emissiveIntensity = 2.2; m.roughness = 0.08; return m; }   // whole eyeball mesh: no selective bloom (sclera would glow)
+  if (/^Nyx-[AB]-real_EyeIris/.test(n)) { m.emissiveIntensity = 2.2; m.roughness = 0.08; return m; }   // whole eyeball mesh: no selective bloom (sclera would glow)
   if (/EyeIris/.test(n)) { m.emissiveIntensity = 1.15; m.userData.bloom = true; return m; }
-  if (/^Nyx-A-real_SKIN/.test(n)) {   // realistic prototype: matte skin, soft red sheen as fake SSS, faint sweat clearcoat
+  if (/^Nyx-[AB]-real_SKIN/.test(n)) {   // realistic prototype: matte skin, soft red sheen as fake SSS, faint sweat clearcoat
     const p = phys(m, { roughness: 0.64, roughnessMap: T_SKIN, sheen: 0.22, sheenColor: new THREE.Color(0xd88a90), sheenRoughness: 0.7, clearcoat: 0.16, clearcoatRoughness: 0.2, clearcoatRoughnessMap: T_PORE, specularIntensity: 0.45 });   // cooler, matte, thin sweat sheen
     p.color.setRGB(0.88, 0.85, 0.92); return p;
   }
@@ -183,11 +183,12 @@ function pbrMaterial(m) {
     p.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2); outgoingLight += vec3(0.85, 0.16, 0.18) * fr * 0.16 * diffuseColor.rgb + vec3(0.07, 0.015, 0.03) * diffuseColor.rgb; }\n#include <opaque_fragment>`); };
     return p;
   }
-  if (/^Nyx-A-real_HAIR/.test(n)) return phys(m, { roughness: 0.5, sheen: 0.5, sheenColor: new THREE.Color(0xd8ccff), sheenRoughness: 0.4, specularIntensity: 0.5, alphaTest: 0.35, transparent: false, side: THREE.DoubleSide });
+  if (/^Nyx-[AB]-real_HAIR3/.test(n)) return phys(m, { roughness: 0.5, sheen: 0.5, sheenColor: new THREE.Color(0xd8ccff), sheenRoughness: 0.4, specularIntensity: 0.5, alphaTest: 0.04, transparent: true, depthWrite: false, side: THREE.DoubleSide });   // round 3: soft-edged bang strands
+  if (/^Nyx-[AB]-real_HAIR/.test(n)) return phys(m, { roughness: 0.5, sheen: 0.5, sheenColor: new THREE.Color(0xd8ccff), sheenRoughness: 0.4, specularIntensity: 0.5, alphaTest: 0.35, transparent: false, side: THREE.DoubleSide });
   if (/HAIR|_strand$/.test(n)) return phys(m, { roughness: 0.42, sheen: 0.35, sheenColor: new THREE.Color(0x7a40ff), sheenRoughness: 0.5, clearcoat: 0.0, specularIntensity: 0.6, color: m.color.clone().multiplyScalar(0.62), side: THREE.DoubleSide });
   if (/Shoes|CLOTH/.test(n)) return phys(m, { roughness: 0.4, clearcoat: 0.7 });
-  const real = /^Nyx-A-real_/.test(n);
-  const k = (n.match(real ? /^Nyx-A-real_(.+)$/ : /Nyx-[ABC]_(.+)$/) || [])[1];
+  const real = /^Nyx-[AB]-real_/.test(n);
+  const k = (n.match(real ? /^Nyx-[AB]-real_(.+)$/ : /Nyx-[ABC]_(.+)$/) || [])[1];
   if (!k) return m;
   if (real && !['metal', 'neon', 'leather', 'choker'].includes(k)) { if (k === 'brow' || k === 'lashes') { m.transparent = true; m.depthWrite = false; } return m; }
   if (k === 'metal' || k === 'zip') return phys(m, { metalness: 1.0, roughness: 0.24, color: new THREE.Color(0xd8d0ee), map: null });
@@ -370,7 +371,7 @@ function tick() {
 try {
   const list = (q.get('only') || 'A,C,B').split(',');
   const files = { A: 'Nyx-A.vrm', B: 'Nyx-B.vrm', C: 'Nyx-C.vrm' };
-  if (q.get('model') === 'real') files.A = 'Nyx-A-real.vrm';   // realistic MPFB2 prototype (opt-in, default views unchanged)
+  if (q.get('model') === 'real') { files.A = 'Nyx-A-real.vrm'; files.B = 'Nyx-B-real.vrm'; }   // realistic MPFB2 prototypes (opt-in, default views unchanged)
   const vrms = await Promise.all(list.map(k => load(k, files[k], list.length === 1 && !POS[shot] && POS[shot] !== 0 ? 0 : POS[k])));
   const d = v => `${v.meta.name} · VRM ${v.meta.metaVersion} · ${Object.keys(v.humanoid.humanBones).length} Knochen · ${v.expressionManager.expressions.length} Ausdrücke · ${v.springBoneManager ? v.springBoneManager.joints.size : 0} Feder-Gelenke`;
   info.textContent = vrms.map(d).join('\n') + '\nLinks Nyx-A, Mitte Nyx-C, rechts Nyx-B. Ziehen = drehen, Pinch = Zoom.';
@@ -380,6 +381,8 @@ try {
     const h = new THREE.Vector3(); avatars[list[0]].vrm.humanoid.getNormalizedBoneNode('head').getWorldPosition(h);
     if (q.get('frame') === 'head') { camera.position.set(h.x + 0.04, h.y + 0.07, h.z + 0.62); controls.target.set(h.x, h.y + 0.065, h.z); camera.fov = 30; }
     else { camera.position.set(h.x + 0.2, h.y * 0.6, h.z + 3.2); controls.target.set(h.x, h.y * 0.55, h.z); camera.fov = 38; }
+    const yaw = (+q.get('yaw') || 0) * Math.PI / 180;   // yaw=35: 3/4 view around the head/body target
+    if (yaw) { const o = camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw); camera.position.copy(controls.target).add(o); }
     camera.updateProjectionMatrix(); saveBase(); fitAspect(); if (bokeh) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
   }
   if (q.get('expr')) setHold(q.get('expr'), 1);

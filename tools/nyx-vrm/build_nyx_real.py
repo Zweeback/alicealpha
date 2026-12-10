@@ -18,17 +18,38 @@ LOG = []
 def log(*a):
     s = " ".join(str(x) for x in a); print("[nyx]", s, flush=True); LOG.append(s)
 
-CFG = dict(name="Nyx-A-real",
-    macro=dict(gender=0.0, age=0.42, muscle=0.5, weight=0.42, height=0.55, proportions=0.65, cupsize=0.45, firmness=0.6,
+CFGS = {
+  "A": dict(name="Nyx-A-real", ref="ref_A",
+    macro=dict(gender=0.0, age=0.42, muscle=0.5, weight=0.40, height=0.55, proportions=0.65, cupsize=0.45, firmness=0.6,
                race={"asian": 0.1, "caucasian": 0.9, "african": 0.0}),
-    targets={"head/head-oval": 0.5, "nose/nose-scale-horiz-decr": 0.3, "nose/nose-point-width-decr": 0.3, "chin/chin-width-decr": 0.4,
-             "cheek/l-cheek-bones-incr": 0.45, "cheek/r-cheek-bones-incr": 0.45, "mouth/mouth-upperlip-volume-incr": 0.3,
-             "mouth/mouth-lowerlip-volume-incr": 0.4, "eyes/l-eye-corner1-up": 0.2, "eyes/r-eye-corner1-up": 0.2,
-             "mouth/mouth-angles-up": 0.35, "eyes/l-eye-scale-incr": 0.25, "eyes/r-eye-scale-incr": 0.25, "head/head-age-decr": 0.45, "head/head-fat-decr": 0.4,
-             "head/head-scale-horiz-decr": 0.12, "forehead/forehead-scale-vert-decr": 0.3, "forehead/forehead-nubian-decr": 0.3, "eyebrows/eyebrows-trans-backward": 0.3},
-    hair="hair/long01/long01.mhclo", brow="eyebrows/eyebrow001/eyebrow001.mhclo",
-    clothes=["clothes/female_casualsuit01/female_casualsuit01.mhclo", "clothes/shoes05/shoes05.mhclo"],
-    hair_chains=[("hair_L", 0.06, 0.02), ("hair_R", -0.06, 0.02), ("hair_BL", 0.035, 0.075), ("hair_BR", -0.035, 0.075)], chain_len=3, hair_drop=0.30)
+    targets={"head/head-oval": 0.6, "head/head-age-decr": 0.5, "head/head-fat-decr": 0.5, "head/head-scale-horiz-decr": 0.15,
+             "nose/nose-scale-horiz-decr": 0.35, "nose/nose-point-width-decr": 0.35, "nose/nose-point-up": 0.35, "nose/nose-scale-vert-decr": 0.2, "nose/nose-hump-decr": 0.4,
+             "chin/chin-width-decr": 0.5, "chin/chin-bones-decr": 0.3, "chin/chin-prominent-decr": 0.15,
+             "cheek/l-cheek-bones-incr": 0.6, "cheek/r-cheek-bones-incr": 0.6, "cheek/l-cheek-volume-decr": 0.35, "cheek/r-cheek-volume-decr": 0.35,
+             "mouth/mouth-upperlip-volume-incr": 0.45, "mouth/mouth-lowerlip-volume-incr": 0.55, "mouth/mouth-scale-horiz-incr": 0.15, "mouth/mouth-angles-up": 0.3,
+             "eyes/l-eye-scale-incr": 0.3, "eyes/r-eye-scale-incr": 0.3, "eyes/l-eye-height2-incr": 0.3, "eyes/r-eye-height2-incr": 0.3,
+             "eyes/l-eye-corner1-up": 0.3, "eyes/r-eye-corner1-up": 0.3, "eyebrows/eyebrows-angle-up": 0.25, "eyebrows/eyebrows-trans-backward": 0.3,
+             "forehead/forehead-scale-vert-decr": 0.3, "forehead/forehead-nubian-decr": 0.3},
+    hair="hair/long01/long01.mhclo", hairtex="hair_long01.png", bangtex="hair_bangs_soft.png", brow="eyebrows/eyebrow001/eyebrow001.mhclo", browtex="brow.png",
+    skintex="skin3_A.png", clothes=["clothes/female_casualsuit01/female_casualsuit01.mhclo", "clothes/shoes05/shoes05.mhclo"],
+    tears={"eye_r": ((0.002, 0.040), (-0.004, 0.024)), "eye_l": ((0.001, 0.030),)}, smirk_side=1,
+    hair_chains=[("hair_L", 0.06, 0.02), ("hair_R", -0.06, 0.02), ("hair_BL", 0.035, 0.075), ("hair_BR", -0.035, 0.075)], chain_len=3, hair_drop=0.30),
+  "B": dict(name="Nyx-B-real", ref="ref_duo (dark-haired)",
+    macro=dict(gender=0.0, age=0.45, muscle=0.5, weight=0.45, height=0.52, proportions=0.6, cupsize=0.5, firmness=0.6,
+               race={"asian": 0.15, "caucasian": 0.8, "african": 0.05}),
+    targets={"head/head-oval": 0.55, "head/head-age-decr": 0.45, "head/head-fat-decr": 0.45, "head/head-scale-horiz-decr": 0.12, "cheek/l-cheek-volume-decr": 0.25, "cheek/r-cheek-volume-decr": 0.25,
+             "nose/nose-point-width-decr": 0.25, "nose/nose-point-up": 0.2, "nose/nose-hump-decr": 0.3,
+             "chin/chin-width-decr": 0.45, "chin/chin-prominent-decr": 0.2,
+             "cheek/l-cheek-bones-incr": 0.4, "cheek/r-cheek-bones-incr": 0.4,
+             "mouth/mouth-upperlip-volume-incr": 0.5, "mouth/mouth-lowerlip-volume-incr": 0.6, "mouth/mouth-angles-up": 0.35,
+             "eyes/l-eye-corner2-up": 0.4, "eyes/r-eye-corner2-up": 0.4, "eyes/l-eye-scale-incr": 0.2, "eyes/r-eye-scale-incr": 0.2,
+             "eyebrows/eyebrows-angle-up": 0.1, "forehead/forehead-scale-vert-decr": 0.2},
+    hair="hair/long01/long01.mhclo", hairtex="hair_long01_black.png", bangtex="hair_bangs_black.png", brow="eyebrows/eyebrow002/eyebrow002.mhclo", browtex="brow_dark.png",
+    skintex="skin3_B.png", clothes=["clothes/female_casualsuit01/female_casualsuit01.mhclo", "clothes/shoes05/shoes05.mhclo"],
+    tears={"eye_l": ((-0.002, 0.036),), "eye_r": ((0.001, 0.022),)}, smirk_side=-1,
+    hair_chains=[("hair_L", 0.06, 0.02), ("hair_R", -0.06, 0.02), ("hair_BL", 0.035, 0.075), ("hair_BR", -0.035, 0.075)], chain_len=3, hair_drop=0.32),
+}
+CFG = CFGS[VAR]
 NAME = CFG["name"]
 
 EXPR_UNITS = ["eye-left-closure", "eye-right-closure", "eye-left-slit", "eye-right-slit", "eye-left-opened-up", "eye-right-opened-up",
@@ -93,7 +114,6 @@ def build():
     for u in EXPR_UNITS:
         TargetService.load_target(bm, os.path.join(TG, "expression", "units", "caucasian", u + ".target.gz"), weight=0.0, name=u)
     log("expression keys", len(bm.data.shape_keys.key_blocks))
-    bake_smirk(bm)
     # delete helpers + hidden-under-clothes verts
     vg = {g.index: g.name for g in bm.vertex_groups}
     body_idx = bm.vertex_groups["body"].index
@@ -112,6 +132,22 @@ def build():
     for g in list(bm.vertex_groups):
         if g.name not in rig.data.bones: bm.vertex_groups.remove(g)
     return bm, rig, parts
+
+def teeth_keys(body, teeth, names):
+    """Rigid jaw: lower teeth get the mean chin displacement of each body key (translation only, upper teeth fixed to skull)."""
+    kb = body.data.shape_keys.key_blocks
+    B0 = np.array([v.co[:] for v in kb["Basis"].data], np.float32)
+    T0 = np.array([v.co[:] for v in teeth.data.vertices], np.float32)
+    zc = np.median(T0[:, 2]); low = T0[:, 2] < zc
+    C = T0[low].mean(0) + np.array((0, -0.012, -0.022), np.float32)
+    sel = np.linalg.norm(B0 - C, axis=1) < 0.018
+    if not teeth.data.shape_keys: teeth.shape_key_add(name="Basis", from_mix=False)
+    for nm in names:
+        d = (np.array([v.co[:] for v in kb[nm].data], np.float32)[sel] - B0[sel]).mean(0)
+        k = teeth.shape_key_add(name=nm, from_mix=False)
+        for i, v in enumerate(k.data):
+            if low[i]: v.co = Vector(T0[i] + d)
+    log("teeth keys", teeth.name, int(sel.sum()), int(low.sum()), len(names))
 
 def transfer_keys(body, proxy, names):
     """Bind proxy to body with SurfaceDeform and bake selected body shape keys into proxy shape keys."""
@@ -322,18 +358,22 @@ def add_props(rig, bm, hair):
 
 
 def bake_smirk(bm):
-    """Default face = ref_A open-mouth smirk: open mouth + one-sided corner pull, slight brow-down/eye-slit; baked into Basis and every key."""
+    """Default face = ref open-mouth smirk (mouth open + one-sided corner pull + slight brow-down/eye-slit), baked into Basis and every key of this object."""
+    if not bm.data.shape_keys: return
     kb = bm.data.shape_keys.key_blocks
     get = lambda k: np.array([v.co[:] for v in k.data], np.float32)
-    B0 = get(kb["Basis"]); xs = np.array([(bm.matrix_world @ v.co).x for v in bm.data.vertices], np.float32)
+    B0 = get(kb["Basis"]); xs = np.array([(bm.matrix_world @ v.co).x for v in bm.data.vertices], np.float32) * CFG["smirk_side"]
     t = np.clip(xs / 0.03 + 0.5, 0, 1); side = (0.15 + 0.85 * t * t * (3 - 2 * t))[:, None]
-    delta = 0.34 * (get(kb["mouth-open"]) - B0) + 0.50 * side * (get(kb["mouth-corner-puller"]) - B0) + 0.20 * (get(kb["mouth-upward-retraction"]) - B0)
-    delta += 0.25 * (get(kb["eyebrows-left-down"]) - B0) + 0.25 * (get(kb["eyebrows-right-down"]) - B0) + 0.15 * (get(kb["eye-left-slit"]) - B0) + 0.15 * (get(kb["eye-right-slit"]) - B0)
+    W = [("mouth-open", 0.36, None), ("mouth-corner-puller", 0.50, side), ("mouth-upward-retraction", 0.20, None), ("eyebrows-left-down", 0.25, None),
+         ("eyebrows-right-down", 0.25, None), ("eye-left-slit", 0.15, None), ("eye-right-slit", 0.15, None)]
+    delta = np.zeros_like(B0)
+    for nm, w, sd in W:
+        if nm in kb: delta += w * (sd if sd is not None else 1.0) * (get(kb[nm]) - B0)
     for k in kb:
         K = get(k) + delta
         for i, v in enumerate(k.data): v.co = K[i]
     for i, v in enumerate(bm.data.vertices): v.co = B0[i] + delta[i]
-    bm.data.update(); log("smirk baked")
+    bm.data.update(); log("smirk baked", bm.name, float(np.abs(delta).max()))
 
 def paint_tears(bm, rig):
     """Thin dark-red tear streaks below the eyes (ref_A look), raycast -> UV -> painted into the skin texture."""
@@ -341,7 +381,7 @@ def paint_tears(bm, rig):
     from mathutils.geometry import barycentric_transform
     me = bm.data; me.calc_loop_triangles(); mw = bm.matrix_world; V = [mw @ v.co for v in me.vertices]
     tris = list(me.loop_triangles); bvh = BVHTree.FromPolygons(V, [tuple(t.vertices) for t in tris]); uvl = me.uv_layers.active.data
-    img = tex_img("skin.png"); W, H = img.size; px = np.array(img.pixels[:], np.float32).reshape(H, W, 4)
+    img = tex_img(CFG["skintex"]); W, H = img.size; px = np.array(img.pixels[:], np.float32).reshape(H, W, 4)
     def uv_at(p):
         hit, nrm, i, d = bvh.ray_cast(Vector((p.x, p.y - 0.3, p.z)), Vector((0, 1, 0)), 0.6)
         if hit is None: return None
@@ -359,7 +399,7 @@ def paint_tears(bm, rig):
         E = rig.matrix_world @ rig.data.bones[eb].head_local
         u0, u1 = uv_at(E + Vector((0, 0, -0.03))), uv_at(E + Vector((0, 0, -0.04)))
         ppm = (u1 - u0).length * H / 0.01 if (u0 and u1) else 3000
-        for ox, ln in (((0.002, 0.040), (-0.004, 0.024)) if eb == "eye_r" else ((0.001, 0.030),)):
+        for ox, ln in CFG["tears"][eb]:
             ph = rng.random() * 6
             for i in range(90):
                 t = i / 89; p = E + Vector((ox + 0.0012 * math.sin(t * 9 + ph) + 0.0006 * math.sin(t * 23 + ph), 0, -0.012 - ln * t))
@@ -380,10 +420,10 @@ def add_bangs(rig, bm):
     def surf(x, z, off):
         hit, nrm, i, d = bvh.ray_cast(Vector((x, E.y - 0.3, z)), Vector((0, 1, 0)), 0.6)
         return None if hit is None else hit + nrm * off
-    for n, off in ((36, 0.0105), (28, 0.0135)):
+    for n, off in ((44, 0.0100), (36, 0.0125), (26, 0.0150)):
         for i in range(n):
-            x0 = -0.066 + 0.132 * (i + rng.random() * 0.8) / n; w = 0.008 + 0.006 * rng.random()
-            z0 = E.z + 0.092 + 0.006 * rng.random(); z1 = E.z + 0.006 + 0.030 * (abs(x0) / 0.066) ** 1.5 + 0.022 * rng.random() ** 2
+            x0 = -0.066 + 0.132 * (i + rng.random() * 0.8) / n; w = 0.006 + 0.005 * rng.random()
+            z0 = E.z + 0.080 + 0.008 * rng.random(); z1 = E.z + 0.006 + 0.030 * (abs(x0) / 0.066) ** 1.5 + 0.022 * rng.random() ** 2
             dx = (rng.random() - 0.5) * 0.010 + x0 * 0.28
             row = []
             for j in range(7):
@@ -435,7 +475,7 @@ def setup_vrm(bm, rig, parts, look_center, chains):
     la.offset_from_head_bone = tuple(look_center - hw)
     # expressions
     ex = ext.vrm1.expressions.preset
-    targets = [o for o in [bm, parts.get("lashes"), parts.get("brow")] if o and o.data.shape_keys]
+    targets = [o for o in [bm, parts.get("lashes"), parts.get("brow"), parts.get("teeth")] if o and o.data.shape_keys]
     for e, units in EXPR.items():
         exp = getattr(ex, e)
         while len(exp.morph_target_binds): exp.morph_target_binds.remove(0)
@@ -481,18 +521,20 @@ def main():
     names = [k.name for k in bm.data.shape_keys.key_blocks][1:]
     transfer_keys(bm, parts["lashes"], [n for n in names if n.startswith("eye")])
     transfer_keys(bm, parts["brow"], [n for n in names if n.startswith("eyebrows") or n.startswith("eye-")])
+    teeth_keys(bm, parts["teeth"], [n for n in names if n.startswith("mouth")])          # lower teeth follow the jaw in mouth keys/visemes
+    for o in (bm, parts["lashes"], parts["brow"], parts["teeth"]): bake_smirk(o)
     # materials (glTF PBR, not MToon -> realistic shading in pbr.html)
     paint_tears(bm, rig)
-    make_pbr(bm, "SKIN", "skin_paint.png", normal="skin_n.png", rough=0.48)
+    make_pbr(bm, "SKIN", "skin_paint.png", normal="skin3_n.png", rough=0.5)
     make_pbr(parts["eyes"], "EyeIris", "eye.png", emissive="eye_em.png", em_factor=(1.0, 1.0, 1.0), rough=0.15)
-    make_pbr(parts["brow"], "brow", "brow.png", alpha="BLEND", double=True, rough=0.8)
+    make_pbr(parts["brow"], "brow", CFG["browtex"], alpha="BLEND", double=True, rough=0.8)
     make_pbr(parts["lashes"], "lashes", "lashes.png", alpha="BLEND", double=True, rough=0.8)
     make_pbr(parts["teeth"], "teeth", None, color=(0.85, 0.82, 0.78, 1), rough=0.3)
-    make_pbr(parts["hair"], "HAIR", "hair_long01.png", alpha="MASK", double=True, cutoff=0.35, rough=0.45)
+    make_pbr(parts["hair"], "HAIR", CFG["hairtex"], alpha="MASK", double=True, cutoff=0.35, rough=0.45)
     make_pbr(parts["suit"], "suit", "suit_cs01.png", double=True, rough=0.7)
     make_pbr(parts["shoes"], "shoes", None, color=(0.03, 0.03, 0.035, 1), rough=0.35)
     parts.update(add_props(rig, bm, parts["hair"]))
-    bg = add_bangs(rig, bm); make_pbr(bg, "HAIR3", "hair_bangs.png", alpha="MASK", double=True, cutoff=0.3, rough=0.45); parts["prop_bangs"] = bg
+    bg = add_bangs(rig, bm); make_pbr(bg, "HAIR3", CFG["bangtex"], alpha="BLEND", double=True, rough=0.45); parts["prop_bangs"] = bg
     # rename + cleanup modifiers
     rename = {"body": bm, **{k: v for k, v in parts.items() if not k.startswith("prop_")}}
     for k, o in rename.items():
@@ -501,7 +543,6 @@ def main():
             if m.type != "ARMATURE": o.modifiers.remove(m)
     rig.name = f"{NAME}_rig"; rig.data.name = f"{NAME}_rig"
     setup_vrm(bm, rig, parts, look_center, chains)
-    bpy.ops.wm.save_as_mainfile(filepath=OUT.replace(".vrm", ".blend"))
     set_active(rig)
     res = bpy.ops.export_scene.vrm(filepath=OUT, armature_object_name=rig.name, ignore_warning=True)
     log("export", res, os.path.getsize(OUT) if os.path.exists(OUT) else "MISSING")
