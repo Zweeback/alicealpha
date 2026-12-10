@@ -118,7 +118,10 @@ function placeCamera(m) {
   else { camera.position.set(0.35, 0.62, 3.1); controls.target.set(0, 1.0, 0); }
 }
 placeCamera(shot);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+// portrait phones: pull the camera back along its view direction so the narrow horizontal field of view still fits the trio
+const camBase = { pos: camera.position.clone(), tgt: controls.target.clone() };
+function fitAspect() { const k = Math.max(1, 0.62 * 1.5 / camera.aspect); camera.position.copy(camBase.tgt).add(camBase.pos.clone().sub(camBase.tgt).multiplyScalar(k)); controls.target.copy(camBase.tgt); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); fitAspect(); }
 addEventListener('resize', resize); resize();
 
 const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
