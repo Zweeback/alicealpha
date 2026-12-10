@@ -4,15 +4,19 @@ Drei frei lizenzierte VRM-1.0-Avatare im Look „dark violet neon“ (Anime-/VRM
 
 | Datei | Bytes | SHA-256 |
 |---|---|---|
-| Nyx-A.vrm | 14107436 | 3ffa8fb8394ea366005ce1e69b6320889e6008ebec555ae85948d854414f7f5c |
-| Nyx-B.vrm | 12980496 | 1d25b562d9eb78ae8b88778b5e83577564db94cb67dc6ade709ea6fe3befc72a |
-| Nyx-C.vrm | 13473304 | 622cb0035a093922be9d19ad988b6d8753ef1a0a63470d1f31143b2b0dea24b6 |
+| Nyx-A.vrm | 12944996 | b90913c1d01d7107dd59684bd522f57a075be1226b8b1f424b3aa7c22a99be4e |
+| Nyx-B.vrm | 10958136 | 35a4d8fe4484ebdf312c18fea9452349e49da5dfdbec697fd3cc068f31f0eaeb |
+| Nyx-C.vrm | 11169528 | 778a2fa485b57e71e17213beaf3d4e2c683cc378486a9f209e2e12c97d0457dc |
 
-- **Nyx-A:** silberweißer Bob mit Pony (Haar vor den Augen weggeschnitten), große schwarze Kopfhörer mit leuchtendem Violett-Ring (emissive), violett leuchtende Augen, schwarzer Choker mit O-Ring, schwarzes Leder-Harness über grauem Top, dunkle Make-up-Streifen unter den Augen.
-- **Nyx-B:** lange schwarze Haare, blasse Haut, verschmierte dunkle Streifen, schwarze Lippen, Choker, Harness über schwarzer Jacke/Rock, im Viewer leicht schelmisches Lächeln (happy 0.45).
-- **Nyx-C (neu):** lange rote Haare, zwei kleine gebogene schwarze Hörner, violett leuchtende Augen, schwarze Lippen, Choker, schwarzes Top mit Leder-Harness.
-- Inhalt je Avatar: 54 Humanoid-Knochen (inkl. Augen), 18 Ausdrücke, LookAt (Bone), Haar-Federknochen mit Kollidern, MToon-Materialien mit Outlines und violettem Rim, Emission für Augen und Kopfhörer-Ringe.
-- Meta: Autor „Bentropie“, avatarPermission everyone, allowModification, allowRedistribution true, kommerzielle Nutzung erlaubt (commercialUsage corporation), Credit erforderlich.
+**v2 (Anime-Gesichter):** Basis sind jetzt CC0-VRoid-Beispielmodelle von pixiv (VRM 0.x, nach VRM 1.0 konvertiert mit `tools/nyx-vrm/build_nyx_vroid.py`):
+- Nyx-A: „Sendagaya Shibu“ (β Ver AvatarSample_1), CC0 laut https://vroid.pixiv.help/hc/en-us/articles/360012381793
+- Nyx-B, Nyx-C: „Sendagaya Shino“, CC0 laut https://vroid.pixiv.help/hc/en-us/articles/360013482714
+- Übersicht CC0-Modelle: https://vroid.pixiv.help/hc/en-us/articles/4402614652569 ; Download (ohne Login) über den CC0-Spiegel https://opengameart.org/content/vroid-studio-cc0-models (avatarsample_d_0.zip, sendagaya_shino.zip).
+- Haare/Kleidung umgefärbt, Iris violett + Emission, Make-up-Streifen auf die Gesichtstextur gemalt, Lippen dunkel, Kopfhörer (A), Hörner (C), Choker prozedural.
+- Nachbauen: `blender -b --factory-startup --python tools/nyx-vrm/build_nyx_vroid.py -- A AvatarSample_D.vrm <swatch_tex> work out/Nyx-A.vrm` (B/C mit „Sendagaya Shino.vrm“; Swatches aus `prep_textures_trio.py`).
+- Noch offen in v2: Schuluniform (Weste/Rock/Schleife) statt Tech-Top, kein Harness, keine Lederjacke für B, B und C teilen Frisur/Gesicht von Shino.
+
+Die v1-Beschreibung (MakeHuman-Basis, `build_nyx.py`) unten gilt nur noch für den alten Stand.
 
 ## Herkunft / Lizenz
 - Basis-Mesh, Morph-Targets, Gesichtsausdrucks-Targets, Rig „game_engine“: MakeHuman / MPFB2 2.0.17.
