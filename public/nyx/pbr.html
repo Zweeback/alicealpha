@@ -174,8 +174,8 @@ function pbrMaterial(m) {
   if (/^Nyx-A-real_EyeIris/.test(n)) { m.emissiveIntensity = 2.2; m.roughness = 0.08; return m; }   // whole eyeball mesh: no selective bloom (sclera would glow)
   if (/EyeIris/.test(n)) { m.emissiveIntensity = 1.15; m.userData.bloom = true; return m; }
   if (/^Nyx-A-real_SKIN/.test(n)) {   // realistic prototype: matte skin, soft red sheen as fake SSS, faint sweat clearcoat
-    const p = phys(m, { roughness: 0.56, roughnessMap: T_SKIN, sheen: 0.35, sheenColor: new THREE.Color(0xff7a70), sheenRoughness: 0.6, clearcoat: 0.08, clearcoatRoughness: 0.5, specularIntensity: 0.55 });
-    p.color.setRGB(0.93, 0.86, 0.88); return p;
+    const p = phys(m, { roughness: 0.64, roughnessMap: T_SKIN, sheen: 0.22, sheenColor: new THREE.Color(0xd88a90), sheenRoughness: 0.7, clearcoat: 0.16, clearcoatRoughness: 0.2, clearcoatRoughnessMap: T_PORE, specularIntensity: 0.45 });   // cooler, matte, thin sweat sheen
+    p.color.setRGB(0.88, 0.85, 0.92); return p;
   }
   if (/SKIN/.test(n)) {
     const p = phys(m, { roughness: 0.40, roughnessMap: T_SKIN, bumpMap: m.normalMap ? null : T_PORE, bumpScale: 0.1, sheen: 0.8, sheenColor: new THREE.Color(0xff6a6a), sheenRoughness: 0.45, clearcoat: 0.32, clearcoatRoughness: 0.34, specularIntensity: 0.9 });   // v5: VRM pore normal map, light sweat sheen

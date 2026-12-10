@@ -1,0 +1,18 @@
+{
+ "A": {
+  "expr": {
+   "happy": 1,
+   "angry": 1,
+   "blink": 1,
+   "aa": 1
+  },
+  "springJoints": 8,
+  "springAngleRad": 1.3657229942439606,
+  "meta": "1",
+  "bones": 54,
+  "commercial": "corporation",
+  "title": "READY",
+  "pageerrors": [],
+  "pass": true
+ }
+}

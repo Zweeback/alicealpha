@@ -11,9 +11,9 @@ def box(a,r):
 rng=np.random.default_rng(1)
 # skin: paler, cooler, faint dirt smudges, keep detail
 s=L('skins/young_caucasian_female/young_lightskinned_female_diffuse.png'); rgb=s[...,:3]; l=rgb.mean(-1,keepdims=True)
-rgb=(rgb*0.6+l*0.4)*np.array((0.98,0.90,0.93))+0.04
+rgb=(rgb*0.55+l*0.45)*np.array((0.95,0.90,0.96))+0.05
 H,W=rgb.shape[:2]; dirt=box(rng.random((H//8,W//8)),2); dirt=np.kron(dirt,np.ones((8,8)))[:H,:W]
-d=np.clip((dirt-0.55)*3,0,1)[...,None]*0.18; rgb=rgb*(1-d)+np.array((0.30,0.24,0.22))*d
+d=np.clip((dirt-0.48)*3,0,1)[...,None]*0.30; rgb=rgb*(1-d)+np.array((0.30,0.24,0.22))*d
 s[...,:3]=rgb; S(s,'skin.png')
 # pore normal map 2048
 h=0.5*box(rng.random((H,W)),1)-0.5*box((rng.random((H,W))>0.99).astype(np.float32),1)
@@ -48,8 +48,19 @@ c[...,:3]=np.where(top[...,None],tee,jeans); S(c,'suit_cs01.png')
 h3=L('hair/ponytail01/ponytail01_diffuse.png'); l=h3[...,:3].mean(-1,keepdims=True)
 lo,hi=np.percentile(l[h3[...,3]>0.5],[2,98]); ln=np.clip((l-lo)/(hi-lo),0,1)
 h3[...,:3]=(0.50+0.50*ln)*np.array((0.96,0.95,1.0)); S(h3,'hair_pony.png')
-for nm in ('short02',):
+for nm in ('short02','long01'):
     h4=L(f'hair/{nm}/{nm}_diffuse.png'); l=h4[...,:3].mean(-1,keepdims=True)
     lo,hi=np.percentile(l[h4[...,3]>0.5],[2,98]); ln=np.clip((l-lo)/(hi-lo),0,1)
     h4[...,:3]=(0.50+0.50*ln)*np.array((0.96,0.95,1.0)); S(h4,f'hair_{nm}.png')
 print('ok2')
+# round 2: bang-card strand texture (white strands, alpha gaps, tapered tips, darker roots); top row = root
+Hh,Wh=512,256; a=np.zeros((Hh,Wh,4),np.float32); rng2=np.random.default_rng(9)
+for _ in range(420):
+    x=rng2.random()*Wh; tip=0.72+0.28*rng2.random(); w=0.5+rng2.random()*0.7; br=0.78+0.22*rng2.random(); dr=(rng2.random()-0.5)*5
+    for yi in range(int(Hh*tip)):
+        t=yi/(Hh*tip); xc=x+dr*t*t; al=min(1,(1-t)*3)*(0.7+0.3*rng2.random())
+        for xi in range(int(xc-w-1),int(xc+w+2)):
+            if 0<=xi<Wh:
+                c=max(0,1-abs(xi-xc)/w)*al
+                if c>a[yi,xi,3]: a[yi,xi,:3]=br*(0.72+0.28*t)*np.array((0.96,0.95,1.0)); a[yi,xi,3]=c
+Image.fromarray((a*255).astype(np.uint8)).save(O+'hair_bangs.png'); print('ok3')

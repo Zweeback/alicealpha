@@ -1,7 +1,7 @@
 import json, struct, sys
 p = sys.argv[1]; b = open(p, 'rb').read()
 n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); rest = b[20 + n:]
-fix = {"brow": dict(alphaMode="BLEND"), "lashes": dict(alphaMode="BLEND"), "HAIR": dict(alphaMode="MASK", alphaCutoff=0.35),
+fix = {"brow": dict(alphaMode="BLEND"), "lashes": dict(alphaMode="BLEND"), "HAIR": dict(alphaMode="MASK", alphaCutoff=0.35), "HAIR3": dict(alphaMode="MASK", alphaCutoff=0.3),
        "neon": dict(emissiveFactor=[0.6, 0.25, 1.0]), "EyeIris": dict(emissiveFactor=[1.0, 1.0, 1.0], alphaMode="MASK", alphaCutoff=0.5)}
 for m in j["materials"]:
     k = m["name"].split("_", 1)[1]

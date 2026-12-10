@@ -26,9 +26,9 @@ CFG = dict(name="Nyx-A-real",
              "mouth/mouth-lowerlip-volume-incr": 0.4, "eyes/l-eye-corner1-up": 0.2, "eyes/r-eye-corner1-up": 0.2,
              "mouth/mouth-angles-up": 0.35, "eyes/l-eye-scale-incr": 0.25, "eyes/r-eye-scale-incr": 0.25, "head/head-age-decr": 0.45, "head/head-fat-decr": 0.4,
              "head/head-scale-horiz-decr": 0.12, "forehead/forehead-scale-vert-decr": 0.3, "forehead/forehead-nubian-decr": 0.3, "eyebrows/eyebrows-trans-backward": 0.3},
-    hair=os.environ.get("NYXHAIR", "hair/short02/short02.mhclo"), brow="eyebrows/eyebrow001/eyebrow001.mhclo",
+    hair="hair/long01/long01.mhclo", brow="eyebrows/eyebrow001/eyebrow001.mhclo",
     clothes=["clothes/female_casualsuit01/female_casualsuit01.mhclo", "clothes/shoes05/shoes05.mhclo"],
-    hair_chains=[("hair_L", 0.055, 0.0), ("hair_R", -0.055, 0.0), ("hair_B", 0.0, 0.07)], chain_len=2, hair_drop=0.13)
+    hair_chains=[("hair_L", 0.06, 0.02), ("hair_R", -0.06, 0.02), ("hair_BL", 0.035, 0.075), ("hair_BR", -0.035, 0.075)], chain_len=3, hair_drop=0.30)
 NAME = CFG["name"]
 
 EXPR_UNITS = ["eye-left-closure", "eye-right-closure", "eye-left-slit", "eye-right-slit", "eye-left-opened-up", "eye-right-opened-up",
@@ -93,6 +93,7 @@ def build():
     for u in EXPR_UNITS:
         TargetService.load_target(bm, os.path.join(TG, "expression", "units", "caucasian", u + ".target.gz"), weight=0.0, name=u)
     log("expression keys", len(bm.data.shape_keys.key_blocks))
+    bake_smirk(bm)
     # delete helpers + hidden-under-clothes verts
     vg = {g.index: g.name for g in bm.vertex_groups}
     body_idx = bm.vertex_groups["body"].index
@@ -286,10 +287,17 @@ def add_props(rig, bm, hair):
     ring = [p for p in body if abs(p.z - cz) < 0.008]
     cx = sum((p.x for p in ring), 0) / len(ring); cy = sum((p.y for p in ring), 0) / len(ring)
     ds = sorted(math.hypot(p.x - cx, p.y - cy) for p in ring); rad = ds[int(len(ds) * 0.5)] + 0.006
-    ch = tube([Vector((cx + rad * math.cos(2 * math.pi * k / 64), cy + rad * math.sin(2 * math.pi * k / 64), cz)) for k in range(64)], [0.0055] * 64, seg=8, closed=True)
-    o = new_mesh("choker", *ch, rig, "neck_01"); make_pbr(o, "choker", None, color=(0.025, 0.02, 0.03, 1), rough=0.3); out["prop_choker"] = o
-    fy = min(p.y for p in ring)
-    oring = tube([Vector((cx + 0.011 * math.cos(2 * math.pi * k / 32), fy - 0.006, cz - 0.014 + 0.011 * math.sin(2 * math.pi * k / 32))) for k in range(32)], [0.0022] * 32, seg=8, closed=True)
+    from mathutils.bvhtree import BVHTree as _B
+    bm.data.calc_loop_triangles(); bb = _B.FromPolygons(body, [tuple(t.vertices) for t in bm.data.loop_triangles])
+    verts, N = [], 72
+    for dz in (-0.009, 0.009):          # flat leather band fitted to the neck surface (+2.5 mm)
+        for k in range(N):
+            a2 = 2 * math.pi * k / N; d = Vector((math.cos(a2), math.sin(a2), 0)); c0 = Vector((cx, cy, cz + dz))
+            hit = bb.ray_cast(c0 + d * 0.2, -d, 0.25)[0]
+            verts.append(c0 + d * (((hit - c0).length if hit else rad) + 0.0025))
+    ch = (verts, [(k, (k + 1) % N, N + (k + 1) % N, N + k) for k in range(N)])
+    fy = min(p.y for p in verts[:72])
+    oring = tube([Vector((cx + 0.011 * math.cos(2 * math.pi * k / 32), fy - 0.003, cz - 0.016 + 0.011 * math.sin(2 * math.pi * k / 32))) for k in range(32)], [0.0022] * 32, seg=8, closed=True)
     # harness straps projected onto the front of the top
     suit = [o2 for o2 in bpy.data.objects if o2.type == "MESH" and "casualsuit" in o2.name.lower()]
     tgt = suit[0] if suit else bm
@@ -311,6 +319,90 @@ def add_props(rig, bm, hair):
     o = new_mesh("buckles", *oring, rig, "neck_01"); make_pbr(o, "metal", None, color=(0.8, 0.78, 0.85, 1), rough=0.25); out["prop_metal"] = o
     log("props: headphones half", round(half, 3), "choker r", round(rad, 3), "straps", len(straps))
     return out
+
+
+def bake_smirk(bm):
+    """Default face = ref_A open-mouth smirk: open mouth + one-sided corner pull, slight brow-down/eye-slit; baked into Basis and every key."""
+    kb = bm.data.shape_keys.key_blocks
+    get = lambda k: np.array([v.co[:] for v in k.data], np.float32)
+    B0 = get(kb["Basis"]); xs = np.array([(bm.matrix_world @ v.co).x for v in bm.data.vertices], np.float32)
+    t = np.clip(xs / 0.03 + 0.5, 0, 1); side = (0.15 + 0.85 * t * t * (3 - 2 * t))[:, None]
+    delta = 0.34 * (get(kb["mouth-open"]) - B0) + 0.50 * side * (get(kb["mouth-corner-puller"]) - B0) + 0.20 * (get(kb["mouth-upward-retraction"]) - B0)
+    delta += 0.25 * (get(kb["eyebrows-left-down"]) - B0) + 0.25 * (get(kb["eyebrows-right-down"]) - B0) + 0.15 * (get(kb["eye-left-slit"]) - B0) + 0.15 * (get(kb["eye-right-slit"]) - B0)
+    for k in kb:
+        K = get(k) + delta
+        for i, v in enumerate(k.data): v.co = K[i]
+    for i, v in enumerate(bm.data.vertices): v.co = B0[i] + delta[i]
+    bm.data.update(); log("smirk baked")
+
+def paint_tears(bm, rig):
+    """Thin dark-red tear streaks below the eyes (ref_A look), raycast -> UV -> painted into the skin texture."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils.geometry import barycentric_transform
+    me = bm.data; me.calc_loop_triangles(); mw = bm.matrix_world; V = [mw @ v.co for v in me.vertices]
+    tris = list(me.loop_triangles); bvh = BVHTree.FromPolygons(V, [tuple(t.vertices) for t in tris]); uvl = me.uv_layers.active.data
+    img = tex_img("skin.png"); W, H = img.size; px = np.array(img.pixels[:], np.float32).reshape(H, W, 4)
+    def uv_at(p):
+        hit, nrm, i, d = bvh.ray_cast(Vector((p.x, p.y - 0.3, p.z)), Vector((0, 1, 0)), 0.6)
+        if hit is None: return None
+        t = tris[i]; a, b, c = (V[k] for k in t.vertices); ua, ub, uc = (Vector((*uvl[l].uv, 0)) for l in t.loops)
+        return barycentric_transform(hit, a, b, c, ua, ub, uc)
+    def stamp(uv, r, col, al):
+        cx, cy = uv.x * W, uv.y * H; R = int(r) + 2
+        x0, x1, y0, y1 = max(0, int(cx) - R), min(W, int(cx) + R + 1), max(0, int(cy) - R), min(H, int(cy) + R + 1)
+        if x0 >= x1 or y0 >= y1: return
+        yy, xx = np.mgrid[y0:y1, x0:x1]; d = np.hypot(xx - cx, yy - cy)
+        a = (np.clip((r - d) / max(r * 0.6, 1.0), 0, 1) * al)[..., None]
+        px[y0:y1, x0:x1, :3] = px[y0:y1, x0:x1, :3] * (1 - a) + np.array(col) * a
+    n = 0; rng = np.random.default_rng(4); uv = None
+    for eb in ("eye_l", "eye_r"):
+        E = rig.matrix_world @ rig.data.bones[eb].head_local
+        u0, u1 = uv_at(E + Vector((0, 0, -0.03))), uv_at(E + Vector((0, 0, -0.04)))
+        ppm = (u1 - u0).length * H / 0.01 if (u0 and u1) else 3000
+        for ox, ln in (((0.002, 0.040), (-0.004, 0.024)) if eb == "eye_r" else ((0.001, 0.030),)):
+            ph = rng.random() * 6
+            for i in range(90):
+                t = i / 89; p = E + Vector((ox + 0.0012 * math.sin(t * 9 + ph) + 0.0006 * math.sin(t * 23 + ph), 0, -0.012 - ln * t))
+                uv = uv_at(p)
+                if uv: stamp(uv, (0.00045 * (1 - 0.5 * t) + 0.00025) * ppm, (0.42, 0.03, 0.04), 0.62 * (1 - 0.5 * t)); n += 1
+            if uv: stamp(uv, 0.0008 * ppm, (0.36, 0.02, 0.03), 0.55)
+    out = bpy.data.images.new("skin_paint", W, H, alpha=True); out.pixels.foreach_set(np.clip(px, 0, 1).ravel())
+    out.filepath_raw = os.path.join(TEX, "skin_paint.png"); out.file_format = "PNG"; out.save(); bpy.data.images.remove(out)
+    log("tear streak stamps", n)
+
+def add_bangs(rig, bm):
+    """Layered bang cards (strand-alpha texture) over the forehead, projected onto the head surface; face stays visible."""
+    from mathutils.bvhtree import BVHTree
+    me = bm.data; me.calc_loop_triangles(); V = [bm.matrix_world @ v.co for v in me.vertices]
+    bvh = BVHTree.FromPolygons(V, [tuple(t.vertices) for t in me.loop_triangles])
+    E = (rig.matrix_world @ rig.data.bones["eye_l"].head_local + rig.matrix_world @ rig.data.bones["eye_r"].head_local) / 2
+    rng = np.random.default_rng(12); verts, faces, uvs = [], [], []
+    def surf(x, z, off):
+        hit, nrm, i, d = bvh.ray_cast(Vector((x, E.y - 0.3, z)), Vector((0, 1, 0)), 0.6)
+        return None if hit is None else hit + nrm * off
+    for n, off in ((36, 0.0105), (28, 0.0135)):
+        for i in range(n):
+            x0 = -0.066 + 0.132 * (i + rng.random() * 0.8) / n; w = 0.008 + 0.006 * rng.random()
+            z0 = E.z + 0.092 + 0.006 * rng.random(); z1 = E.z + 0.006 + 0.030 * (abs(x0) / 0.066) ** 1.5 + 0.022 * rng.random() ** 2
+            dx = (rng.random() - 0.5) * 0.010 + x0 * 0.28
+            row = []
+            for j in range(7):
+                t = (j / 6) ** 0.8; p = surf(x0 + dx * t * t, z0 + (z1 - z0) * t, off + 0.002 * t)
+                if p is not None: row.append(p)
+            if len(row) < 7:
+                if len(row) < 4: continue
+                row = row + [row[-1] + (row[-1] - row[-2]) * (k + 1) for k in range(7 - len(row))]
+            b = len(verts); u0 = rng.random() * 0.75
+            for j, p in enumerate(row):
+                ww = w * (1 - 0.35 * j / 6)
+                verts += [p + Vector((-ww / 2, 0, 0)), p + Vector((ww / 2, 0, 0))]
+                uvs += [(u0, 1 - j / 6), (u0 + 0.25, 1 - j / 6)]
+            faces += [(b + 2 * j, b + 2 * j + 1, b + 2 * j + 3, b + 2 * j + 2) for j in range(6)]
+    o = new_mesh("bangs", verts, faces, rig, "head")
+    uvl = o.data.uv_layers[0].data
+    for poly in o.data.polygons:
+        for li, vi in zip(poly.loop_indices, poly.vertices): uvl[li].uv = uvs[vi]
+    log("bang cards", len(faces) // 6); return o
 
 def setup_vrm(bm, rig, parts, look_center, chains):
     ext = rig.data.vrm_addon_extension
@@ -390,15 +482,17 @@ def main():
     transfer_keys(bm, parts["lashes"], [n for n in names if n.startswith("eye")])
     transfer_keys(bm, parts["brow"], [n for n in names if n.startswith("eyebrows") or n.startswith("eye-")])
     # materials (glTF PBR, not MToon -> realistic shading in pbr.html)
-    make_pbr(bm, "SKIN", "skin.png", normal="skin_n.png", rough=0.48)
+    paint_tears(bm, rig)
+    make_pbr(bm, "SKIN", "skin_paint.png", normal="skin_n.png", rough=0.48)
     make_pbr(parts["eyes"], "EyeIris", "eye.png", emissive="eye_em.png", em_factor=(1.0, 1.0, 1.0), rough=0.15)
     make_pbr(parts["brow"], "brow", "brow.png", alpha="BLEND", double=True, rough=0.8)
     make_pbr(parts["lashes"], "lashes", "lashes.png", alpha="BLEND", double=True, rough=0.8)
     make_pbr(parts["teeth"], "teeth", None, color=(0.85, 0.82, 0.78, 1), rough=0.3)
-    make_pbr(parts["hair"], "HAIR", os.environ.get("NYXHAIRTEX", "hair_short02.png"), alpha="MASK", double=True, cutoff=0.35, rough=0.45)
+    make_pbr(parts["hair"], "HAIR", "hair_long01.png", alpha="MASK", double=True, cutoff=0.35, rough=0.45)
     make_pbr(parts["suit"], "suit", "suit_cs01.png", double=True, rough=0.7)
     make_pbr(parts["shoes"], "shoes", None, color=(0.03, 0.03, 0.035, 1), rough=0.35)
     parts.update(add_props(rig, bm, parts["hair"]))
+    bg = add_bangs(rig, bm); make_pbr(bg, "HAIR3", "hair_bangs.png", alpha="MASK", double=True, cutoff=0.3, rough=0.45); parts["prop_bangs"] = bg
     # rename + cleanup modifiers
     rename = {"body": bm, **{k: v for k, v in parts.items() if not k.startswith("prop_")}}
     for k, o in rename.items():
