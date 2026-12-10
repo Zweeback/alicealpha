@@ -18,17 +18,19 @@ VIOLET = (0.42, 0.16, 1.0)
 CFG = {
   "A": dict(name="Nyx-A", hair=((0.50, 0.50, 0.60), (0.97, 0.96, 1.0)), top=((0.16, 0.16, 0.19), (0.55, 0.55, 0.60)),
             bottom=((0.01, 0.01, 0.015), (0.10, 0.09, 0.12)), acc=["headphones"], streaks=[(-0.004, 0.024), (0.004, 0.018)],
-            outfit=dict(top=(0.40, 0.40, 0.45), seam=(0.12, 0.12, 0.14), legs="pants", jacket=False), hairfx=None, face={},
+            outfit=dict(top=(0.40, 0.40, 0.45), seam=(0.12, 0.12, 0.14), legs="pants", jacket=False), hairfx=None, makeup="ring", smirk=1, face={"Fcl_EYE_Surprised": 0.10, "Fcl_BRW_Angry": 0.12, "Fcl_MTH_Smirk": 0.35},
             base_title="Sendagaya Shibu (β Ver AvatarSample_1)", base_url="https://vroid.pixiv.help/hc/en-us/articles/360012381793"),
   "B": dict(name="Nyx-B", hair=((0.004, 0.003, 0.008), (0.14, 0.11, 0.18)), top=((0.01, 0.01, 0.015), (0.10, 0.09, 0.12)),
             bottom=((0.01, 0.01, 0.015), (0.09, 0.08, 0.11)), acc=[], streaks=[(-0.006, 0.026), (0.0, 0.034), (0.006, 0.022)],
             outfit=dict(top=(0.045, 0.045, 0.055), seam=(0.22, 0.22, 0.26), legs="pants", jacket=True), hairfx="messy",
-            face={"Fcl_BRW_Angry": 0.30, "Fcl_EYE_Angry": 0.22, "Fcl_MTH_Fun": 0.35},
+            makeup="wing", smirk=-1,
+            face={"Fcl_BRW_Angry": 0.75, "Fcl_EYE_Angry": 0.20, "Fcl_EYE_Surprised": 0.14, "Fcl_MTH_Smirk": 0.65},
             base_title="Sendagaya Shino", base_url="https://vroid.pixiv.help/hc/en-us/articles/360013482714"),
   "C": dict(name="Nyx-C", hair=((0.22, 0.01, 0.03), (0.90, 0.12, 0.16)), top=((0.01, 0.01, 0.015), (0.10, 0.09, 0.12)),
             bottom=((0.01, 0.01, 0.015), (0.09, 0.08, 0.11)), acc=["horns"], streaks=[(-0.004, 0.026), (0.004, 0.032)],
             outfit=dict(top=(0.045, 0.045, 0.055), seam=(0.22, 0.22, 0.26), legs="shorts", jacket=False), hairfx="wavy",
-            face={"Fcl_BRW_Fun": 0.35, "Fcl_MTH_Fun": 0.25, "Fcl_EYE_Natural": 0.0},
+            makeup="smoke", smirk=1,
+            face={"Fcl_BRW_Fun": 0.50, "Fcl_BRW_Angry": 0.12, "Fcl_EYE_Surprised": 0.34, "Fcl_MTH_Smirk": 0.55},
             base_title="Sendagaya Shino", base_url="https://vroid.pixiv.help/hc/en-us/articles/360013482714"),
 }[VAR]
 NAME = CFG["name"]
@@ -137,7 +139,7 @@ def main():
     # pale cool skin
     for m in mats_with(["_SKIN"]):
         src = tex_of(m); a = img_np(src); l = lum(a)[..., None]
-        a[..., :3] = (a[..., :3] * 0.6 + l * 0.4) * np.array((0.58, 0.55, 0.63))
+        a[..., :3] = (a[..., :3] * 0.6 + l * 0.4) * np.array((0.80, 0.66, 0.74))
         m["_nyx_np"] = 1; m.vrm_addon_extension.mtoon1.extensions.vrmc_materials_mtoon.shade_color_factor = (0.50, 0.40, 0.60)
         mt = m.vrm_addon_extension.mtoon1.extensions.vrmc_materials_mtoon; mt.parametric_rim_color_factor = (0.20, 0.15, 0.28); mt.parametric_rim_fresnel_power_factor = 4.5; mt.parametric_rim_lift_factor = 0.0
         set_tex(m, save_np(a, src.name))
@@ -149,6 +151,7 @@ def main():
         set_tex(m, save_np(a, "mouth"))
 
     paint_streaks(face, eyeL, eyeR, FWD)
+    SMIRK = add_smirk(face, CFG["smirk"]); globals()["SMIRK_KEY"] = SMIRK
     bake_face(face, CFG["face"])
     if CFG["hairfx"]: deform_hair(hairs, head, eyeL, CFG["hairfx"])
     paint_tattoos(body, rig, FWD)
@@ -221,7 +224,7 @@ def paint_tattoos(body, rig, FWD):
         for q in range(6):
             uv = cyl(nk, hd, 0.55, s * (1.7 + 0.09 * q), 0.12)
             if uv: stamp(uv, 0.0013 * ppm); n += 1
-    set_tex(mat, save_np(px, "body_tattoo"))
+    grime_np(px, 5, 1.1); set_tex(mat, save_np(px, "body_tattoo"))
     log("tattoo stamps", n)
 
 def set_active(o):
@@ -264,24 +267,55 @@ def paint_streaks(face, eyeL, eyeR, FWD):
             p = E + Vector((0, 0, -0.008 - k * 0.0008)); uv = uv_at(p)
             if uv: z0 = p.z; break
         if z0 is None: continue
-        for k in range(90):           # smeared liner/shadow ring, winged out and smudged down
-            a = math.pi * (0.05 + 0.9 * k / 89) if k % 2 else -math.pi * (0.15 + 0.7 * k / 89)
-            for rr, al, rad in ((0.0105, 0.16, 0.0042), (0.0125, 0.10, 0.0055)):
-                p = Vector((E.x + side * math.cos(a) * rr * 1.05, E.y, E.z + 0.001 + math.sin(a) * rr * 0.8)); uv = uv_at(p)
-                if uv: stamp(uv, rad * ppm, (0.035, 0.008, 0.05), al); n += 1
-        for i in range(30):
-            t = i / 29; p = Vector((E.x + side * (0.013 + 0.010 * t), E.y, E.z + 0.002 - 0.004 * t + 0.003 * math.sin(t * 7))); uv = uv_at(p)
-            if uv: stamp(uv, (0.0032 * (1 - t) + 0.001) * ppm, (0.03, 0.006, 0.045), 0.7 * (1 - 0.5 * t)); n += 1
+        mk = CFG["makeup"]
+        if mk == "smoke":          # red-violet smoky eye
+            for k in range(130):
+                a = 2 * math.pi * k / 130
+                for rr, al, rad, col in ((0.0112, 0.34, 0.0046, (0.55, 0.05, 0.30)), (0.0138, 0.24, 0.0062, (0.50, 0.04, 0.36)), (0.0165, 0.14, 0.0078, (0.42, 0.05, 0.40)), (0.0098, 0.30, 0.0026, (0.14, 0.01, 0.12))):
+                    up = 1.35 if math.sin(a) > 0 else 0.8
+                    p = Vector((E.x + side * math.cos(a) * rr * 1.1, E.y, E.z + 0.001 + math.sin(a) * rr * up)); uv = uv_at(p)
+                    if uv: stamp(uv, rad * ppm, col, al); n += 1
+        elif mk == "wing":         # crisp black wing liner + lash line
+            for k in range(60):
+                a = math.pi * (0.06 + 0.88 * k / 59); p = Vector((E.x + side * math.cos(a) * 0.0104, E.y, E.z + 0.0012 + math.sin(a) * 0.0090)); uv = uv_at(p)
+                if uv: stamp(uv, 0.0015 * ppm, (0.008, 0.004, 0.012), 0.95); n += 1
+            for i in range(36):
+                t = i / 35; p = Vector((E.x + side * (0.0100 + 0.0230 * t), E.y, E.z + 0.0030 + 0.0125 * t)); uv = uv_at(p)
+                if uv: stamp(uv, (0.0019 * (1 - t) + 0.0005) * ppm, (0.008, 0.004, 0.012), 0.97); n += 1
+            for k in range(30):
+                a = -math.pi * (0.12 + 0.76 * k / 29); p = Vector((E.x + side * math.cos(a) * 0.0102, E.y, E.z + 0.0012 + math.sin(a) * 0.0085)); uv = uv_at(p)
+                if uv: stamp(uv, 0.0008 * ppm, (0.008, 0.004, 0.012), 0.8); n += 1
+            for k in range(60):
+                a = 2 * math.pi * k / 60; p = Vector((E.x + side * math.cos(a) * 0.0135, E.y, E.z + 0.001 + math.sin(a) * 0.0115)); uv = uv_at(p)
+                if uv: stamp(uv, 0.0040 * ppm, (0.02, 0.008, 0.03), 0.12); n += 1
+        else:
+            for k in range(90):
+                a = math.pi * (0.05 + 0.9 * k / 89) if k % 2 else -math.pi * (0.15 + 0.7 * k / 89)
+                for rr, al, rad in ((0.0105, 0.16, 0.0042), (0.0125, 0.10, 0.0055)):
+                    p = Vector((E.x + side * math.cos(a) * rr * 1.05, E.y, E.z + 0.001 + math.sin(a) * rr * 0.8)); uv = uv_at(p)
+                    if uv: stamp(uv, rad * ppm, (0.035, 0.008, 0.05), al); n += 1
         for j, (ox, ln) in enumerate(CFG["streaks"]):
             for i in range(60):
                 t = i / 59; p = Vector((E.x + side * ox + 0.0010 * math.sin(t * 9 + j), E.y, z0 - 0.002 - ln * t))
                 uv = uv_at(p)
                 if uv: stamp(uv, (0.0011 * (1 - t) + 0.00035) * ppm, (0.05, 0.01, 0.07), 0.85 * (1 - 0.55 * t)); n += 1
-    set_tex(mat, save_np(px, "face_paint"))
+    grime_np(px, 9, 0.6, freckles=True); set_tex(mat, save_np(px, "face_paint"))
     log("streaks", n, "ppm", round(ppm))
 
 
 # ---------------------------------------------------------------- v3: face, hair, outfit
+def add_smirk(face, side):
+    """New shape key Fcl_MTH_Smirk = VRoid MTH_Fun, but strong only on one side of the mouth (one corner up)."""
+    kb = face.data.shape_keys.key_blocks; n = len(face.data.vertices)
+    B0 = np.empty(n * 3, np.float32); kb["Basis"].data.foreach_get("co", B0)
+    k = next(x for x in kb if x.name.endswith("Fcl_MTH_Fun")); K = np.empty(n * 3, np.float32); k.data.foreach_get("co", K)
+    mw = face.matrix_world; xs = np.array([(mw @ v.co).x for v in face.data.vertices], np.float32)
+    t = np.clip(xs * side / 0.014 + 0.5, 0, 1); m = 0.10 + 0.90 * (t * t * (3 - 2 * t))
+    nk = face.shape_key_add(name=k.name.replace("Fcl_MTH_Fun", "Fcl_MTH_Smirk"), from_mix=False)
+    nk.data.foreach_set("co", B0 + (K - B0) * np.repeat(m, 3)); face.data.update()
+    log("smirk key", nk.name, "side", side)
+    return nk.name
+
 def bake_face(face, mix):
     """Permanently blend a little of some VRoid face keys into the neutral (and every key) -> distinct resting faces."""
     kb = face.data.shape_keys.key_blocks if face.data.shape_keys else None
@@ -336,7 +370,7 @@ def dominant(o):
         out.append(bone_class(max(gs)[1]) if gs else "")
     return out
 
-def garment(body, name, pick, offset, thick=0.0, smooth=None):
+def garment(body, name, pick, offset, thick=0.0, smooth=None, hem_z=None, post=None):
     """Copy the body skin faces chosen by pick(center, bones) and push them out along the normals (keeps UVs + skin weights)."""
     o = body.copy(); o.data = body.data.copy(); o.name = name; bpy.context.collection.objects.link(o)
     dom = dominant(o); mw = o.matrix_world; me = o.data
@@ -344,15 +378,45 @@ def garment(body, name, pick, offset, thick=0.0, smooth=None):
     kill = [f for f in b.faces if not ("SKIN" in me.materials[f.material_index].name and pick(mw @ f.calc_center_median(), {dom[v.index] for v in f.verts}))]
     bmesh.ops.delete(b, geom=kill, context="FACES")
     for v in b.verts: v.co += v.normal * offset
-    if smooth:                       # soften the crotch / seat area so tight clothes stay non-revealing
+    if smooth:                       # soften the crotch / seat area with a smooth falloff (no hard selection edge -> no V seam)
         z0, z1, cx = smooth
-        sel = [v for v in b.verts if z0 < (mw @ v.co).z < z1 and abs((mw @ v.co).x) < cx]
+        zc, zh, cxx = (z0 + z1) / 2, (z1 - z0) / 2, cx
+        def wgt(p):
+            wx = 1 - min(1.0, max(0.0, (abs(p.x) - cxx * 0.55) / (cxx * 1.45))); wz = 1 - min(1.0, max(0.0, (abs(p.z - zc) - zh * 0.5) / (zh * 1.1)))
+            wx, wz = wx * wx * (3 - 2 * wx), wz * wz * (3 - 2 * wz); return wx * wz
+        sel = [v for v in b.verts if wgt(mw @ v.co) > 0.0]; W = {v.index: wgt(mw @ v.co) for v in sel}; orig = {v.index: v.co.copy() for v in sel}
         for _ in range(24): bmesh.ops.smooth_vert(b, verts=sel, factor=0.8, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-        for v in sel: v.co += v.normal * 0.006
+        for v in sel:
+            w = W[v.index]; v.co = orig[v.index].lerp(v.co, w) + v.normal * 0.006 * w
+    if hem_z is not None:            # straighten the lower hem
+        for v in b.verts:
+            if v.is_boundary and (mw @ v.co).z < hem_z and (mw @ v.co).z > hem_z - 0.06: v.co.z += hem_z - (mw @ v.co).z
+    if post: post(b, mw)
     if thick: bmesh.ops.solidify(b, geom=list(b.faces), thickness=thick)
     b.to_mesh(me); b.free(); me.update()
     log("garment", name, len(me.polygons))
     return o
+
+def grime_np(px, seed, amount=1.0, tone=(0.20, 0.13, 0.10), freckles=False):
+    """Dirt smudges / dust blotches (+ optional freckles) multiplied into a texture array (H,W,4). No gore: dirt only."""
+    rng = np.random.default_rng(seed); H, W = px.shape[:2]
+    for _ in range(int(220 * amount)):
+        cx, cy, r = rng.random() * W, rng.random() * H, (6 + rng.random() ** 2 * 46) * W / 1024
+        R = int(r * 1.6) + 1; x0, x1, y0, y1 = max(0, int(cx) - R), min(W, int(cx) + R), max(0, int(cy) - R), min(H, int(cy) + R)
+        if x0 >= x1 or y0 >= y1: continue
+        yy, xx = np.mgrid[y0:y1, x0:x1]; d = np.hypot((xx - cx) * (0.6 + rng.random()), yy - cy) / r
+        al = (np.clip(1 - d, 0, 1) ** 1.5 * (0.05 + 0.20 * rng.random()))[..., None]
+        px[y0:y1, x0:x1, :3] = px[y0:y1, x0:x1, :3] * (1 - al) + np.array(tone) * al
+    for _ in range(int(40 * amount)):             # thin scuff lines
+        cx, cy = rng.random() * W, rng.random() * H; ang = rng.random() * 6.28; ln = 20 + rng.random() * 90
+        for t in np.linspace(0, 1, int(ln)):
+            x, y = int(cx + math.cos(ang) * ln * t), int(cy + math.sin(ang) * ln * t)
+            if 1 <= x < W - 1 and 1 <= y < H - 1: px[y, x, :3] = px[y, x, :3] * 0.8 + np.array(tone) * 0.2
+    if freckles:
+        for _ in range(260):
+            x, y = int(rng.random() * W), int(rng.random() * H); r = 1 + int(rng.random() * 2)
+            px[max(0, y - r):y + r, max(0, x - r):x + r, :3] = px[max(0, y - r):y + r, max(0, x - r):x + r, :3] * 0.72 + np.array((0.30, 0.12, 0.10)) * 0.28
+    return px
 
 def painter(obj, W=1024, H=1024, base=(0.1, 0.1, 0.1)):
     from mathutils.bvhtree import BVHTree
@@ -375,7 +439,7 @@ def painter(obj, W=1024, H=1024, base=(0.1, 0.1, 0.1)):
         px[y0:y1, x0:x1, :3] = px[y0:y1, x0:x1, :3] * (1 - al) + np.array(col) * al
     return px, uv_ray, stamp
 
-def fabric_texture(obj, key, base, seam, rig, FWD, label=False):
+def fabric_texture(obj, key, base, seam, rig, FWD, label=False, panels=True):
     """Base colour + painted seams (front/back panels, sleeve seams) + an optional chest label."""
     px, uv_ray, stamp = painter(obj, base=base)
     # a bit of subtle fabric noise
@@ -383,7 +447,7 @@ def fabric_texture(obj, key, base, seam, rig, FWD, label=False):
     B = lambda n: rig.matrix_world @ rig.data.bones[n].head_local
     hip, chest, sh = B("J_Bip_C_Hips"), B("J_Bip_C_Chest"), B("J_Bip_L_UpperArm")
     fwd = Vector((0, FWD, 0)); n = 0
-    for sgn in (1, -1):
+    for sgn in ((1, -1) if panels else ()):
         for side in (1, -1):            # front / back vertical panel seams
             d = fwd * side
             for i in range(90):
@@ -395,7 +459,7 @@ def fabric_texture(obj, key, base, seam, rig, FWD, label=False):
             p = a.lerp(h, t)
             uv = uv_ray(p + Vector((0, 0, 0.3)), Vector((0, 0, -1)))
             if uv: stamp(uv, 1.4, seam); n += 1
-    for z in (chest.z + 0.06,):            # yoke seam across the chest / back
+    for z in ((chest.z + 0.06,) if panels else ()):            # yoke seam across the chest / back
         for side in (1, -1):
             d = fwd * side
             for i in range(80):
@@ -411,6 +475,7 @@ def fabric_texture(obj, key, base, seam, rig, FWD, label=False):
                 if uv:
                     bar = (i % 4 < 2) and 2 < j < 11 and i > 4
                     stamp(uv, 1.2, (0.05, 0.05, 0.06) if bar else (0.78, 0.78, 0.82))
+    grime_np(px, hash(key) % 1000, 1.0, (0.10, 0.08, 0.07))
     img = save_np(px, key)
     log("fabric", key, "seam samples", n)
     return img
@@ -463,24 +528,39 @@ def build_outfit(rig, body, FWD):
     kill = [f for f in b.faces if any(k in me.materials[f.material_index].name for k in ("Tops", "Accessory", "Bottoms", "Onepice"))]
     bmesh.ops.delete(b, geom=kill, context="FACES"); b.to_mesh(me); b.free(); me.update()
     log("uniform faces removed", len(kill))
-    zw = spine.z + 0.01; elb = B("J_Bip_L_LowerArm")
-    top_pick = lambda c, bs: not (bs & {"hand", "foot"}) and not ("arm" in bs and c.z < elb.z + 0.015) and ((bs & {"torso", "arm"}) and not (bs & {"leg"}) or ("hips" in bs and c.z > zw - 0.03) or ("neck" in bs and c.z < neck.z + 0.012))
+    zw = spine.z + 0.01
+    ARM = {}
+    for S, sg in (("L", 1), ("R", -1)):
+        e_, h_ = B(f"J_Bip_{S}_LowerArm"), B(f"J_Bip_{S}_Hand"); ARM[sg] = (e_, (h_ - e_).normalized(), h_)
+    sleeve_cut = lambda c, bs: ("arm" in bs) and abs(c.x) > 0.06 and (c - ARM[1 if c.x > 0 else -1][0]).dot(ARM[1 if c.x > 0 else -1][1]) > 0.02
+    wrist_cut = lambda c, bs: ("arm" in bs) and abs(c.x) > 0.06 and (c - ARM[1 if c.x > 0 else -1][2]).dot(ARM[1 if c.x > 0 else -1][1]) > -0.035
+    def clamp_sleeves(b, mw, which):
+        ring = {1: [], -1: []}
+        for v in b.verts:
+            p = mw @ v.co
+            if abs(p.x) < 0.1: continue
+            sg = 1 if p.x > 0 else -1; o, ax, hd = ARM[sg]; org = o + ax * 0.02 if which == "elbow" else hd + ax * -0.035
+            d = (p - org).dot(ax)
+            if v.is_boundary and abs(d) < 0.03: v.co = mw.inverted() @ (p - ax * d); ring[sg].append(mw @ v.co)
+        return ring
+    top_pick = lambda c, bs: not (bs & {"hand", "foot"}) and not sleeve_cut(c, bs) and ((bs & {"torso", "arm"}) and not (bs & {"leg"}) or ("hips" in bs and c.z > zw - 0.03) or ("neck" in bs and c.z < neck.z + 0.012))
     pants_pick = lambda c, bs: not (bs & {"hand", "arm", "torso", "foot"}) and bool(bs & {"hips", "leg"}) and c.z <= zw + 0.01 and c.z > foot.z + 0.05
     shorts_pick = lambda c, bs: not (bs & {"hand", "arm", "torso"}) and bool(bs & {"hips", "leg"}) and c.z <= zw + 0.01 and c.z > thigh.z - 0.12
     tights_pick = lambda c, bs: not (bs & {"hand", "arm", "torso", "foot"}) and bool(bs & {"hips", "leg"}) and c.z < zw and c.z > foot.z + 0.03
     out = []
-    top = garment(body, "top", top_pick, 0.0035); out.append(top)
+    cuffs = {}
+    top = garment(body, "top", top_pick, 0.0035, post=lambda b, mw: cuffs.update(clamp_sleeves(b, mw, "elbow"))); out.append(top)
     flat_mtoon(top, "top", None, tuple(c * 0.6 for c in O["top"]), img=fabric_texture(top, "top", O["top"], O["seam"], rig, FWD, label=True), rim=(0.12, 0.05, 0.24))
     if O["legs"] == "pants":
-        lg = garment(body, "pants", pants_pick, 0.004, smooth=(thigh.z - 0.14, zw - 0.02, 0.075)); out.append(lg)
-        flat_mtoon(lg, "pants", None, (0.02, 0.02, 0.025), img=fabric_texture(lg, "pants", (0.05, 0.05, 0.06), (0.18, 0.18, 0.21), rig, FWD), rim=(0.12, 0.05, 0.24))
+        lg = garment(body, "pants", pants_pick, 0.004, smooth=(thigh.z - 0.16, zw - 0.02, 0.09), hem_z=foot.z + 0.06); out.append(lg)
+        flat_mtoon(lg, "pants", None, (0.02, 0.02, 0.025), img=fabric_texture(lg, "pants", (0.05, 0.05, 0.06), (0.18, 0.18, 0.21), rig, FWD, panels=False), rim=(0.12, 0.05, 0.24))
     else:
-        ti = garment(body, "tights", tights_pick, 0.0018, smooth=(thigh.z - 0.14, zw - 0.02, 0.075)); out.append(ti)
-        flat_mtoon(ti, "tights", "black.png", (0.02, 0.015, 0.03), rim=(0.06, 0.025, 0.11), outline=0)
-        ti.data.materials[0].vrm_addon_extension.mtoon1.pbr_metallic_roughness.base_color_factor = (0.34, 0.27, 0.42, 1.0)
-        ti.data.materials[0].vrm_addon_extension.mtoon1.extensions.vrmc_materials_mtoon.shade_color_factor = (0.13, 0.10, 0.17)
-        sh = garment(body, "shorts", shorts_pick, 0.0065, smooth=(thigh.z - 0.14, zw - 0.02, 0.075)); out.append(sh)
-        flat_mtoon(sh, "shorts", "black.png", (0.0, 0.0, 0.0), rim=(0.35, 0.14, 0.7), rim_power=3.5)
+        ti = garment(body, "tights", tights_pick, 0.0018, smooth=(thigh.z - 0.16, zw - 0.02, 0.09), hem_z=foot.z + 0.04); out.append(ti)
+        flat_mtoon(ti, "tights", "black.png", (0.02, 0.015, 0.03), rim=(0.30, 0.10, 0.60), rim_power=3.2, outline=0)
+        ti.data.materials[0].vrm_addon_extension.mtoon1.pbr_metallic_roughness.base_color_factor = (0.20, 0.12, 0.30, 1.0)
+        ti.data.materials[0].vrm_addon_extension.mtoon1.extensions.vrmc_materials_mtoon.shade_color_factor = (0.07, 0.04, 0.11)
+        sh = garment(body, "shorts", shorts_pick, 0.0065, smooth=(thigh.z - 0.16, zw - 0.02, 0.09), hem_z=thigh.z - 0.115); out.append(sh)
+        flat_mtoon(sh, "shorts", None, (0.16, 0.15, 0.20), img=fabric_texture(sh, "shorts", (0.34, 0.33, 0.40), (0.70, 0.62, 0.90), rig, FWD, panels=False), rim=(0.35, 0.14, 0.7), rim_power=3.5)
     # 2) harness ribbons on the top (torso faces only)
     tdom = dominant(top); tmw = top.matrix_world; top.data.calc_loop_triangles()
     TV = [tmw @ v.co for v in top.data.vertices]
@@ -538,13 +618,84 @@ def build_outfit(rig, body, FWD):
     if metal or rings:
         mo = new_mesh("buckles", *merge(*metal, *rings), rig, "J_Bip_C_Chest"); weights_like(mo, top, kd)
         flat_mtoon(mo, "metal", "metal.png", (0.25, 0.22, 0.3), outline=0); out.append(mo)
+    cv = []
+    for sg in (1, -1):                      # leather cuffs hide the sleeve hem
+        P = cuffs.get(sg, [])
+        if len(P) < 6: continue
+        o_, ax, hd = ARM[sg]; cen = sum(P, Vector()) / len(P); rr = sum(((q - cen) - ax * (q - cen).dot(ax)).length for q in P) / len(P)
+        u = ax.cross(Vector((0, 1, 0))).normalized(); w2 = ax.cross(u)
+        cv.append(tube([cen + (u * math.cos(2 * math.pi * k / 28) + w2 * math.sin(2 * math.pi * k / 28)) * (rr + 0.0035) for k in range(28)], [0.0042] * 28, seg=8, closed=True))
+        cv.append(tube([cen + ax * 0.008 + (u * math.cos(2 * math.pi * k / 28) + w2 * math.sin(2 * math.pi * k / 28)) * (rr + 0.0025) for k in range(28)], [0.0022] * 28, seg=8, closed=True))
+    if cv:
+        co2 = new_mesh("cuffs", *merge(*cv), rig, "J_Bip_C_Chest"); weights_like(co2, top, kd)
+        flat_mtoon(co2, "cuff", "leather.png", (0.01, 0.006, 0.016), rim=(0.3, 0.12, 0.6), rim_power=2.6); out.append(co2)
+    if O["legs"] == "shorts":                # contrasting waist belt on the shorts
+        sh.data.calc_loop_triangles(); SV = [sh.matrix_world @ v.co for v in sh.data.vertices]
+        sbvh = BVHTree.FromPolygons(SV, [tuple(t.vertices) for t in sh.data.loop_triangles]); skd = KDTree(len(SV))
+        for i, q in enumerate(SV): skd.insert(q, i)
+        skd.balance(); zb2 = zw - 0.060
+        pd = [(Vector((0, yc, zb2)) + Vector((math.sin(a), math.cos(a), 0)) * 0.5, -Vector((math.sin(a), math.cos(a), 0))) for a in [2 * math.pi * k / 72 for k in range(72)]]
+        r = ribbon("shorts_belt", rig, sbvh, skd, sh, pd, 0.022, 0.004, closed=True)
+        if r:
+            flat_mtoon(r[0], "beltband", "metal.png", (0.30, 0.26, 0.40), rim=(0.5, 0.25, 0.9), outline=0); out.append(r[0])
+            h2, n2, _, _ = sbvh.ray_cast(Vector((0, yc + FWD * 0.5, zb2)), Vector((0, -FWD, 0)), 1.0)
+            if h2 is not None:
+                c = h2 + n2 * 0.007; sd = Vector((1, 0, 0)); up = n2.cross(sd).normalized()
+                pts = [c + sd * 0.017 * a_ + up * 0.012 * b_ for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                bo = new_mesh("shorts_buckle", *merge(tube([pts[k].lerp(pts[(k + 1) % 4], t / 6) for k in range(4) for t in range(6)], [0.0026] * 24, seg=6, closed=True)), rig, "J_Bip_C_Chest"); weights_like(bo, sh, skd)
+                flat_mtoon(bo, "metal", "metal.png", (0.5, 0.45, 0.6), outline=0); out.append(bo)
     log("harness straps", len(straps), "buckles", len(metal), "rings", len(rings))
     # 3) leather jacket for Nyx-B: looser shell over torso+arms, open at the front
     if O["jacket"]:
-        jp = lambda c, bs: (top_pick(c, bs) or ("arm" in bs and not (bs & {"hand", "leg"})) or ("hips" in bs and c.z > hip.z - 0.06 and not (bs & {"hand"}))) and not (abs(c.x) < 0.055 and (c.y - yc) * FWD > 0.0 and c.z < uch.z + 0.05) and not ("neck" in bs)
-        jk = garment(body, "jacket", jp, 0.016, thick=0.003)
+        jp = lambda c, bs: (top_pick(c, bs) or ("arm" in bs and not (bs & {"hand", "leg"}) and not wrist_cut(c, bs)) or ("hips" in bs and c.z > hip.z - 0.06 and not (bs & {"hand"}))) and not (abs(c.x) < 0.055 and (c.y - yc) * FWD > 0.0 and c.z < uch.z + 0.05) and not ("neck" in bs)
+        zipp = {1: [], -1: []}
+        def jpost(b, mw):
+            clamp_sleeves(b, mw, "wrist")
+            hz = hip.z - 0.055
+            for v in b.verts:
+                if not v.is_boundary: continue
+                p = mw @ v.co
+                if abs(p.x) < 0.14 and p.z < hz + 0.02: v.co.z += hz - p.z if p.z < hz else 0
+                if abs(p.x) < 0.095 and (p.y - yc) * FWD > 0 and p.z > hz + 0.01:
+                    sg = 1 if p.x > 0 else -1; v.co.x = sg * 0.052; zipp[sg].append(mw @ v.co)
+        jk = garment(body, "jacket", jp, 0.016, thick=0.003, post=jpost)
         flat_mtoon(jk, "jacket", None, (0.012, 0.01, 0.018), img=fabric_texture(jk, "jacket", (0.025, 0.022, 0.03), (0.12, 0.11, 0.14), rig, FWD), rim=(0.14, 0.06, 0.28), rim_power=3.0)
         out.append(jk)
+        jv = [jk.matrix_world @ v.co for v in jk.data.vertices]; jkd = KDTree(len(jv))
+        for i, pnt in enumerate(jv): jkd.insert(pnt, i)
+        jkd.balance()
+        zv, zf = [], []
+        for sg in (1, -1):
+            pts = sorted(zipp[sg], key=lambda q: -q.z)
+            if len(pts) < 3: continue
+            sm = [pts[0]] + [pts[i] for i in range(1, len(pts)) if abs(pts[i].z - pts[i - 1].z) > 0.004]
+            sm = [Vector((sg * 0.052, q.y + FWD * 0.004, q.z)) for q in sm]
+            zv.append(tube(sm, [0.0024] * len(sm), seg=6))
+            for q in sm[::2]: zv.append(tube([q + Vector((-sg * 0.004, 0, 0)), q + Vector((sg * 0.004, 0, 0))], [0.0021, 0.0021], seg=6))
+        if zv:
+            zo = new_mesh("jacket_zip", *merge(*zv), rig, "J_Bip_C_Chest"); weights_like(zo, jk, jkd)
+            flat_mtoon(zo, "zip", "metal.png", (0.3, 0.28, 0.36), outline=0); out.append(zo)
+        # stand-up collar around the neck, open at the front
+        nv = [tmw @ v.co for v in top.data.vertices if (tmw @ v.co).z > neck.z - 0.02]
+        if nv:
+            cx_, cy_ = sum(q.x for q in nv) / len(nv), sum(q.y for q in nv) / len(nv); r_ = sum(math.hypot(q.x - cx_, q.y - cy_) for q in nv) / len(nv); zt = max(q.z for q in nv)
+            ang = [0.55 + (2 * math.pi - 1.1) * k / 28 for k in range(29)]
+            rows = [(zt - 0.030, r_ + 0.010), (zt + 0.005, r_ + 0.020), (zt + 0.034, r_ + 0.034)]
+            cv, cf = [], []
+            for layer in (0.0, -0.0035):
+                for (zz, rr) in rows:
+                    for th in ang: cv.append(Vector((cx_ + (rr + layer) * math.sin(th), cy_ + FWD * (rr + layer) * math.cos(th), zz)))
+            nA = len(ang); nR = len(rows)
+            for layer in (0, 1):
+                for rI in range(nR - 1):
+                    for k in range(nA - 1):
+                        a0 = layer * nR * nA + rI * nA + k; q = (a0, a0 + 1, a0 + nA + 1, a0 + nA); cf.append(q if layer == 0 else q[::-1])
+            for rI in range(nR - 1):
+                for k in (0, nA - 2):
+                    a0 = rI * nA + k + (1 if k else 0); b0 = nR * nA + rI * nA + k + (1 if k else 0); cf.append((a0, a0 + nA, b0 + nA, b0))
+            co = new_mesh("collar", cv, cf, rig, "J_Bip_C_Neck"); weights_like(co, top, kd)
+            flat_mtoon(co, "collar", "leather.png", (0.012, 0.01, 0.018), rim=(0.30, 0.12, 0.62), rim_power=2.6); out.append(co)
+            log("collar", round(r_, 3), round(zt, 3))
     # hide the body skin under the garments (no poke-through, nothing shows through the softened seat area)
     bdom = dominant(body); bmw = body.matrix_world; me = body.data
     legs = pants_pick if O["legs"] == "pants" else (lambda c, bs: tights_pick(c, bs) or shorts_pick(c, bs))
@@ -661,7 +812,17 @@ def setup_vrm1(rig, face, eyeL, eyeR):
         if key.startswith("blink"): pass
         elif key in ("happy", "angry", "sad", "relaxed", "surprised"): e.override_blink = "blend"
         done[key] = len(g.binds)
-    log("expressions", done)
+    fk = lambda short: "Face.M_F00_000_00_Fcl_" + short
+    CONF = {"angry": [("BRW_Angry", 1.0), ("MTH_Smirk", 0.85), ("EYE_Surprised", 0.30)],
+            "happy": [("MTH_Smirk", 1.0), ("BRW_Fun", 0.55), ("EYE_Surprised", 0.22)],
+            "relaxed": [("MTH_Smirk", 0.55), ("BRW_Fun", 0.2), ("EYE_Surprised", 0.1)]}
+    for key, binds in CONF.items():
+        e = getattr(ex, key)
+        while len(e.morph_target_binds): e.morph_target_binds.remove(0)
+        for nm, w in binds:
+            nb = e.morph_target_binds.add(); nb.node.mesh_object_name = "Face"; nb.index = fk(nm); nb.weight = w
+        e.override_blink = "blend"
+    log("expressions", done, "confident angry/happy/relaxed (no lid closing)")
     # spring bones from VRM0 secondary animation
     sb = ext.spring_bone1; arm = rig.data
     bpy.ops.vrm.add_spring_bone1_collider_group(armature_object_name=rig.name); grp = sb.collider_groups[-1]; grp.vrm_name = "body"
