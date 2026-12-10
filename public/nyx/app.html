@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1a0638">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Nyx</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#06020d;color:#ece6ff;font:14px/1.3 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#top{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#brand{font-weight:700;letter-spacing:.35em;font-size:13px;color:#d8b8ff;text-shadow:0 0 10px #9b5cff}
+#brand small{display:block;letter-spacing:0;font-weight:400;opacity:.7;font-size:11px;margin-top:2px}
+#hide{pointer-events:auto;background:#1a0f2eaa;color:#ece6ff;border:1px solid #5a2fa0;border-radius:50%;width:36px;height:36px;font-size:16px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:#1a0638d9;border:1px solid #9b5cff;box-shadow:0 0 14px #7b2ff0;border-radius:18px;padding:6px 14px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:24px 10px calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:8px;align-items:center;background:linear-gradient(transparent,#06020dee 45%);transition:opacity .25s}
+.row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#ui button{background:#1a0f2eee;color:#ece6ff;border:1px solid #5a2fa0;border-radius:12px;padding:10px 14px;font-size:14px;min-height:44px}
+#ui button.on{background:#7b2ff0;border-color:#c39bff;box-shadow:0 0 12px #9b5cff}
+body.clean #ui,body.clean #brand{opacity:0;pointer-events:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:#06020dcc;transition:opacity .4s;text-align:center;padding:20px}
+#load.off{opacity:0;pointer-events:none}
+#bar{width:200px;height:4px;background:#2a1650;border-radius:2px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#b565ff;box-shadow:0 0 8px #b565ff}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.3/lib/three-vrm.module.min.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"><div id="brand">NYX<small id="sub">Zwillinge</small></div><button id="hide" aria-label="UI ein/aus">◐</button></div>
+<div id="toast"></div>
+<div id="ui">
+  <div class="row">
+    <button data-who="twins" class="on">Zwillinge</button>
+    <button data-who="A">Nyx-A</button>
+    <button data-who="all">Alle drei</button>
+  </div>
+  <div class="row">
+    <button id="bExpr">Ausdruck</button>
+    <button id="bGyro">Gyro</button>
+    <button id="bZoom">Nah</button>
+  </div>
+</div>
+<div id="load"><div id="lt">Lade …</div><div id="bar"><i></i></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+const q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const NAMES = { A: 'Nyx-A', B: 'Nyx-B', C: 'Nyx-C' };
+const FILES = { A: 'Nyx-A.vrm', B: 'Nyx-B.vrm', C: 'Nyx-C.vrm' };
+const base = q.get('base') || './';
+
+// ---------- Layouts: Position und leichte Drehung zueinander
+const LAYOUT = {
+  twins: { C: { x: -0.33, ry: 0.14 }, B: { x: 0.33, ry: -0.14 }, fit: 1.25, label: 'Zwillinge' },
+  A:     { A: { x: 0, ry: 0 }, fit: 0.85, label: 'Nyx-A' },
+  all:   { A: { x: -0.68, ry: 0.16 }, C: { x: 0, ry: 0 }, B: { x: 0.68, ry: -0.16 }, fit: 1.8, label: 'Alle drei' },
+};
+const only = (q.get('only') || '').toUpperCase();
+if (only && FILES[only]) LAYOUT.only = { [only]: { x: 0, ry: 0 }, fit: 0.95, label: NAMES[only] };
+let mode = only && FILES[only] ? 'only' : (['twins', 'A', 'all'].includes(q.get('who')) ? q.get('who') : 'twins');
+let near = q.get('near') === '1';
+
+// ---------- Renderer, Szene
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const PR = Math.min(devicePixelRatio || 1, 1.75);
+renderer.setPixelRatio(PR);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x06020d);
+scene.fog = new THREE.Fog(0x06020d, 6, 20);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
+scene.add(camera);
+scene.add(new THREE.HemisphereLight(0xe4defa, 0x1c0c2a, 1.25));
+const key = new THREE.DirectionalLight(0xfaf6ff, 2.1); key.position.set(0.8, 2.6, 3); scene.add(key);
+const rimL = new THREE.DirectionalLight(0xa040ff, 1.4); rimL.position.set(-3, 2.2, -2.5); scene.add(rimL);
+const rimR = new THREE.DirectionalLight(0x7a3cff, 1.2); rimR.position.set(3, 1.8, -2.5); scene.add(rimR);
+
+const neon = new THREE.Group(); scene.add(neon);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x07030f, roughness: 0.35, metalness: 0.4 }));
+floor.rotation.x = -Math.PI / 2; neon.add(floor);
+const g1 = new THREE.GridHelper(40, 80, 0xb04dff, 0x6a22c8); g1.position.y = 0.002; g1.material.transparent = true; g1.material.opacity = 0.75; neon.add(g1);
+const wall = new THREE.GridHelper(30, 60, 0x9a3cff, 0x4a1690); wall.rotation.x = Math.PI / 2; wall.position.set(0, 3, -4); wall.material.transparent = true; wall.material.opacity = 0.45; neon.add(wall);
+const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+const bars = [];
+for (let i = 0; i < 30; i++) {
+  const h = 0.8 + rnd() * 4, w = 0.025 + rnd() * 0.045;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshBasicMaterial({ color: rnd() > 0.5 ? 0xc77dff : 0x8f3dff }));
+  m.position.set((rnd() - 0.5) * 7, h / 2 + rnd() * 1.5, -3.2 - rnd() * 2.5); neon.add(m); bars.push(m);
+}
+for (let i = 0; i < 14; i++) {
+  const w = 0.4 + rnd() * 1.6;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, 0.03), new THREE.MeshBasicMaterial({ color: 0xb565ff }));
+  m.position.set((rnd() - 0.5) * 7, 0.5 + rnd() * 3.8, -3.3 - rnd() * 2); neon.add(m);
+}
+const glow = new THREE.Mesh(new THREE.CircleGeometry(1.7, 64), new THREE.MeshBasicMaterial({ color: 0x5a1aa8, transparent: true, opacity: 0.38 }));
+glow.rotation.x = -Math.PI / 2; glow.position.y = 0.004; neon.add(glow);
+
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(PR);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 0.9);
+if (q.get('bloom') !== '0') composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// ---------- Kamera: Breite des Layouts bestimmt den Abstand (Portrait zuerst)
+const cam = { d: 5, ty: 0.95, x: 0 };
+const camGoal = { d: 5, ty: 0.95 };
+let aspect = 1;
+function frameGoal() {
+  const fit = LAYOUT[mode].fit * (near ? 0.62 : 1);
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dW = (fit / 2) / (t * aspect);
+  const dH = (near ? 1.1 : 2.05) / (2 * t);
+  camGoal.d = Math.max(dW, dH);
+  camGoal.ty = near ? 1.22 : 0.98;
+}
+function resize() {
+  const w = innerWidth, h = innerHeight; aspect = w / h;
+  renderer.setSize(w, h, false); composer.setSize(w, h);
+  camera.aspect = aspect; camera.updateProjectionMatrix(); frameGoal();
+  cam.d = camGoal.d; cam.ty = camGoal.ty;
+}
+addEventListener('resize', resize); resize();
+
+// ---------- Avatare
+const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
+const avatars = {};
+const loading = {};
+const lookObj = new THREE.Object3D(); scene.add(lookObj); lookObj.position.set(0, 1.4, 4);
+const EXPR = [
+  { name: 'neutral', w: {} },
+  { name: 'happy', w: { happy: 1 } },
+  { name: 'relaxed', w: { relaxed: 1 } },
+  { name: 'surprised', w: { surprised: 1 } },
+  { name: 'smirk', w: { happy: 0.45, relaxed: 0.25, blinkLeft: 0.55, ee: 0.14 } },
+];
+const EXPR_KEYS = ['happy', 'relaxed', 'surprised', 'sad', 'angry', 'blinkLeft', 'blinkRight', 'ee', 'ih', 'aa', 'oh', 'ou'];
+
+function setProgress(txt, frac) { $('lt').textContent = txt; $('bar').firstElementChild.style.width = Math.round(clamp(frac, 0, 1) * 100) + '%'; }
+
+function ensure(id) {
+  if (avatars[id]) return Promise.resolve(avatars[id]);
+  if (loading[id]) return loading[id];
+  loading[id] = (async () => {
+    const gltf = await loader.loadAsync(base + FILES[id], e => { if (e.total) setProgress(`Lade ${NAMES[id]} …`, e.loaded / e.total); else setProgress(`Lade ${NAMES[id]} … ${(e.loaded / 1e6).toFixed(1)} MB`, 0.5); });
+    const vrm = gltf.userData.vrm;
+    VRMUtils.removeUnnecessaryVertices(gltf.scene);
+    VRMUtils.combineSkeletons && VRMUtils.combineSkeletons(gltf.scene);
+    vrm.scene.traverse(o => { o.frustumCulled = false; });
+    if (vrm.lookAt) vrm.lookAt.target = lookObj;
+    vrm.scene.visible = false;
+    scene.add(vrm.scene);
+    const a = { id, vrm, x: 0, ry: 0, goalX: 0, goalRy: 0, placed: false, t0: Math.random() * 10,
+      nextBlink: 1 + Math.random() * 3, blinkT: -1, expr: 0, cur: {}, tgt: {}, hold: 0,
+      yaw: 0, pitch: 0, tilt: 0, tiltV: 0, nod: 0, nodV: 0, tiltDir: id === 'B' ? -1 : 1 };
+    for (const k of EXPR_KEYS) a.cur[k] = 0;
+    avatars[id] = a; return a;
+  })();
+  return loading[id];
+}
+
+async function setMode(m) {
+  mode = m;
+  document.querySelectorAll('[data-who]').forEach(b => b.classList.toggle('on', b.dataset.who === m));
+  $('sub').textContent = LAYOUT[m].label;
+  const ids = Object.keys(LAYOUT[m]).filter(k => FILES[k]);
+  frameGoal();
+  const missing = ids.filter(k => !avatars[k]);
+  if (missing.length) { $('load').classList.remove('off'); setProgress(`Lade ${missing.map(k => NAMES[k]).join(' + ')} …`, 0.02); }
+  try { await Promise.all(ids.map(ensure)); } catch (e) { fail(e); return; }
+  $('load').classList.add('off');
+  for (const a of Object.values(avatars)) {
+    const L = LAYOUT[m][a.id];
+    a.vrm.scene.visible = !!L;
+    if (L) { a.goalX = L.x; a.goalRy = L.ry; if (!a.placed) { a.x = L.x; a.ry = L.ry; a.placed = true; } }
+    else a.placed = false;
+  }
+}
+function fail(e) {
+  console.error(e); document.title = 'ERROR';
+  $('lt').textContent = 'Fehler beim Laden: ' + ((e && e.message) || e);
+  $('bar').style.display = 'none'; $('load').classList.remove('off');
+}
+
+// ---------- Blick: Touchpunkt / Maus / Gyro
+const ptr = { x: 0, y: 0, active: false, last: -99 };
+const gyro = { on: false, g: 0, b: 0, g0: null, b0: null };
+const ray = new THREE.Raycaster(); const v3 = new THREE.Vector3();
+function worldAt(ndcX, ndcY, z) {
+  ray.setFromCamera({ x: ndcX, y: ndcY }, camera);
+  const o = ray.ray.origin, d = ray.ray.direction;
+  const t = (z - o.z) / d.z; return v3.copy(d).multiplyScalar(t).add(o);
+}
+function ndc(e) { return [(e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1]; }
+let down = null;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+  const [x, y] = ndc(e); ptr.x = x; ptr.y = y; ptr.active = true; ptr.last = performance.now() / 1000;
+  down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+});
+canvas.addEventListener('pointermove', e => {
+  const [x, y] = ndc(e); ptr.x = x; ptr.y = y; ptr.last = performance.now() / 1000;
+  if (down) down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
+  if (e.pointerType === 'mouse' && !down) ptr.active = true;
+});
+const up = e => {
+  ptr.active = false; ptr.last = performance.now() / 1000;
+  if (down && e.type === 'pointerup' && down.moved < 14 && performance.now() - down.t < 450) tap(e);
+  down = null;
+};
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 1400); }
+function applyExpr(a, idx, why) {
+  a.expr = idx % EXPR.length; a.tgt = EXPR[a.expr].w; a.hold = a.expr ? 7 : 0;
+  a.tiltV += 2.6 * a.tiltDir; a.nodV += 1.2; a.tiltDir = -a.tiltDir;
+  const msg = `${NAMES[a.id]} · ${EXPR[a.expr].name}`;
+  toast(msg); console.log('[expr]', why, msg);
+  (window.__log = window.__log || []).push({ avatar: a.id, expression: EXPR[a.expr].name, why });
+}
+function tap(e) {
+  const [nx, ny] = ndc(e);
+  ray.setFromCamera({ x: nx, y: ny }, camera);
+  const o = ray.ray.origin, d = ray.ray.direction; const t = -o.z / d.z; const px = o.x + d.x * t, py = o.y + d.y * t;
+  let best = null, bd = 9;
+  for (const a of Object.values(avatars)) {
+    if (!a.vrm.scene.visible) continue;
+    const dx = Math.abs(px - a.x);
+    if (dx < 0.36 && py > -0.05 && py < 1.95 && dx < bd) { bd = dx; best = a; }
+  }
+  if (best) applyExpr(best, best.expr + 1, 'tap'); else toast('Tippe auf eine Figur');
+}
+function cycleAll() { for (const a of Object.values(avatars)) if (a.vrm.scene.visible) applyExpr(a, a.expr + 1, 'button'); }
+
+// ---------- UI
+document.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.who)));
+$('bExpr').addEventListener('click', cycleAll);
+$('bZoom').addEventListener('click', () => { near = !near; $('bZoom').textContent = near ? 'Ganz' : 'Nah'; $('bZoom').classList.toggle('on', near); frameGoal(); });
+$('hide').addEventListener('click', () => document.body.classList.toggle('clean'));
+const onOri = e => {
+  if (e.gamma == null) return;
+  if (gyro.g0 === null) { gyro.g0 = e.gamma; gyro.b0 = e.beta; }
+  gyro.g = clamp((e.gamma - gyro.g0) / 25, -1, 1); gyro.b = clamp((e.beta - gyro.b0) / 25, -1, 1);
+};
+$('bGyro').addEventListener('click', async () => {
+  if (gyro.on) { gyro.on = false; removeEventListener('deviceorientation', onOri); $('bGyro').classList.remove('on'); toast('Gyro aus'); return; }
+  try {
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { toast('Gyro nicht erlaubt'); return; }
+    }
+    gyro.g0 = null; addEventListener('deviceorientation', onOri); gyro.on = true; $('bGyro').classList.add('on'); toast('Gyro an: Handy neigen');
+  } catch (err) { toast('Gyro nicht verfügbar'); }
+});
+window.__app = { avatars, get mode() { return mode; }, gyro, setMode, LAYOUT, camera };
+
+// ---------- Animation
+const hw = new THREE.Vector3(), hl = new THREE.Vector3(), tl = new THREE.Vector3();
+let T = 0; const clock = new THREE.Clock();
+function animate(a, dt) {
+  const vrm = a.vrm, hum = vrm.humanoid, g = n => hum.getNormalizedBoneNode(n), em = vrm.expressionManager;
+  a.x = lerp(a.x, a.goalX, Math.min(1, dt * 6)); a.ry = lerp(a.ry, a.goalRy, Math.min(1, dt * 6));
+  const sway = Math.sin(T * 0.7 + a.t0);
+  vrm.scene.position.x = a.x + sway * 0.006;
+  vrm.scene.rotation.y = a.ry + Math.sin(T * 0.45 + a.t0) * 0.03;
+  const br = Math.sin(T * 1.6 + a.t0);   // Atmung
+  g('leftUpperArm') && (g('leftUpperArm').rotation.z = -1.22 + br * 0.02);
+  g('rightUpperArm') && (g('rightUpperArm').rotation.z = 1.22 - br * 0.02);
+  g('leftLowerArm') && (g('leftLowerArm').rotation.z = -0.15);
+  g('rightLowerArm') && (g('rightLowerArm').rotation.z = 0.15);
+  g('spine') && (g('spine').rotation.x = br * 0.012);
+  g('chest') && (g('chest').rotation.x = br * 0.014);
+  g('upperChest') && (g('upperChest').rotation.x = br * 0.01);
+  g('hips') && (g('hips').rotation.z = sway * 0.018);
+  // Kopf zum Blickpunkt
+  const head = g('head'), neck = g('neck');
+  if (head) {
+    head.getWorldPosition(hw); hl.copy(hw); vrm.scene.worldToLocal(hl);
+    tl.copy(lookObj.position); vrm.scene.worldToLocal(tl);
+    const dx = tl.x - hl.x, dy = tl.y - hl.y, dz = Math.max(tl.z - hl.z, 0.3);
+    const yawG = clamp(Math.atan2(dx, dz), -0.8, 0.8), pitchG = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.5);
+    a.yaw = lerp(a.yaw, yawG, Math.min(1, dt * 5)); a.pitch = lerp(a.pitch, pitchG, Math.min(1, dt * 5));
+    // Federn für Neigung / Nicken beim Tippen
+    a.tiltV += (-60 * a.tilt - 7 * a.tiltV) * dt; a.tilt += a.tiltV * dt * 0.12;
+    a.nodV += (-70 * a.nod - 8 * a.nodV) * dt; a.nod += a.nodV * dt * 0.1;
+    head.rotation.y = a.yaw * 0.5; head.rotation.x = -a.pitch * 0.5 + a.nod; head.rotation.z = a.tilt;
+    if (neck) { neck.rotation.y = a.yaw * 0.25; neck.rotation.x = -a.pitch * 0.2; neck.rotation.z = a.tilt * 0.4; }
+  }
+  // Ausdruck weich überblenden, nach einer Weile zurück zu neutral
+  if (a.hold > 0) { a.hold -= dt; if (a.hold <= 0) { a.expr = 0; a.tgt = {}; } }
+  for (const k of EXPR_KEYS) { const goal = a.tgt[k] || 0; a.cur[k] = lerp(a.cur[k], goal, Math.min(1, dt * 9)); em.setValue(k, a.cur[k]); }
+  // Blinzeln (gelegentlich doppelt)
+  a.nextBlink -= dt;
+  if (a.nextBlink <= 0 && a.blinkT < 0) { a.blinkT = 0; a.nextBlink = Math.random() < 0.2 ? 0.25 : 2.2 + Math.random() * 3.5; }
+  let bl = 0;
+  if (a.blinkT >= 0) { a.blinkT += dt; const p = a.blinkT / 0.17; bl = p < 1 ? Math.sin(p * Math.PI) : 0; if (p >= 1) a.blinkT = -1; }
+  em.setValue('blink', bl);
+  vrm.update(dt);   // Federknochen (Haare), Blick, Ausdrücke
+}
+let frames = 0;
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05); T += dt;
+  const now = performance.now() / 1000;
+  // Blickziel
+  const touching = now - ptr.last < 2.5;
+  let gx = 0, gy = 0;
+  if (gyro.on && !touching) { gx = gyro.g; gy = gyro.b; }
+  let goal;
+  if (touching) goal = worldAt(ptr.x, ptr.y, 0.9);
+  else if (gyro.on) goal = v3.set(gx * 1.4, 1.35 - gy * 0.7, 1.2);
+  else goal = v3.set(camera.position.x + Math.sin(T * 0.5) * 0.35, 1.45 + Math.sin(T * 0.37) * 0.12, camera.position.z);
+  lookObj.position.lerp(goal, Math.min(1, dt * (touching ? 12 : 3)));
+  // Kamera
+  cam.d = lerp(cam.d, camGoal.d, Math.min(1, dt * 4)); cam.ty = lerp(cam.ty, camGoal.ty, Math.min(1, dt * 4));
+  const cx = gyro.on ? gx * 0.15 : 0; cam.x = lerp(cam.x, cx, Math.min(1, dt * 3));
+  camera.position.set(cam.x, cam.ty + 0.18, cam.d); camera.lookAt(cam.x * 0.5, cam.ty, 0);
+  camera.updateMatrixWorld();
+  for (const a of Object.values(avatars)) if (a.vrm.scene.visible) animate(a, dt);
+  for (let i = 0; i < bars.length; i += 3) bars[i].material.color.offsetHSL(0, 0, Math.sin(T * 2 + i) * 0.0015);
+  composer.render();
+  frames++;
+  requestAnimationFrame(tick);
+}
+
+try {
+  setProgress('Lade …', 0.02);
+  await setMode(mode);
+  if (document.title !== 'ERROR') {
+    tick();
+    setTimeout(() => { if (document.title !== 'ERROR') document.title = 'READY'; }, 1200);
+  }
+} catch (e) { fail(e); }
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('./sw.js').catch(err => console.warn('sw', err));
+}
+</script>
+</body>
+</html>
