@@ -15,7 +15,7 @@ export class Brain {
   async probeHealth() {
     try {
       const r = await fetch('/api/health', { cache: 'no-store' }); const h = await r.json();
-      this.server = { operational: !!(h.chat && h.chat.operational), provider: h.chat && h.chat.defaultProvider, revision: h.revision };
+      this.server = { operational: !!(h.chat?.operational || h.ollama), chat: !!h.chat?.operational, ollama: !!h.ollama, provider: h.chat?.operational ? h.chat.defaultProvider : h.ollama ? 'ollama:' + (h.ollamaModel || 'local') : null, revision: h.revision };
     } catch (e) { this.server = { operational: false }; }
     return this.server;
   }
@@ -52,15 +52,27 @@ export class Brain {
     const P = this.P(id);
     const msgs = this.messagesFor(id, transcript);
     if (Date.now() > this.serverDownUntil) {
-      try {
-        const last = msgs[msgs.length - 1];
-        const sMsgs = [...msgs.slice(0, -1), { role: 'user', content: `[${P.hint}]\n${last ? last.content : ''}` }];
-        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: sMsgs.slice(-12) }) });
-        if (!r.ok) throw new Error('chat ' + r.status);
-        const j = await r.json(); const text = clean(j.reply);
-        if (text) return { text, source: 'server', provider: j.provider || null };
-        throw new Error('empty');
-      } catch (e) { this.serverDownUntil = Date.now() + 60_000; this.lastServerError = String(e && e.message || e); }
+      const last = msgs[msgs.length - 1];
+      const sMsgs = [...msgs.slice(0, -1), { role: 'user', content: `[${P.hint}]\n${last ? last.content : ''}` }];
+      const endpoints = [];
+      if (this.server?.chat !== false) endpoints.push(['/api/chat', { messages: sMsgs.slice(-12) }]);
+      if (this.server?.ollama) endpoints.push(['/api/local/respond', {
+        text: [P.system, ...sMsgs.map(m => m.role + ': ' + m.content)].join('\n').slice(-12000),
+      }]);
+      for (const [endpoint, body] of endpoints) {
+        try {
+          const r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body), signal: AbortSignal.timeout(endpoint === '/api/chat' ? 25000 : 65000) });
+          if (!r.ok) throw new Error('chat ' + r.status);
+          const j = await r.json(); const text = clean(j.reply);
+          if (text) {
+            this.serverDownUntil = 0;
+            return { text, source: 'server', provider: endpoint === '/api/local/respond' ? 'ollama:' + (j.model || 'local') : j.provider || null };
+          }
+          throw new Error('empty');
+        } catch (e) { this.lastServerError = String(e && e.message || e); }
+      }
+      this.serverDownUntil = Date.now() + 60_000;
     }
     if (this.webllm) {
       const r = await this.webllm.chat.completions.create({ messages: [{ role: 'system', content: P.system }, ...msgs], max_tokens: 110, temperature: id === 'lisa' ? 0.9 : 0.75 });
