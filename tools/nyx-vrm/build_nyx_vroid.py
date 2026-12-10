@@ -21,16 +21,16 @@ CFG = {
             outfit=dict(top=(0.40, 0.40, 0.45), seam=(0.12, 0.12, 0.14), legs="pants", jacket=False), hairfx=None, makeup="ring", smirk=1, face={"Fcl_EYE_Surprised": 0.10, "Fcl_BRW_Angry": 0.12, "Fcl_MTH_Smirk": 0.35},
             base_title="Sendagaya Shibu (β Ver AvatarSample_1)", base_url="https://vroid.pixiv.help/hc/en-us/articles/360012381793"),
   "B": dict(name="Nyx-B", hair=((0.004, 0.003, 0.008), (0.14, 0.11, 0.18)), top=((0.01, 0.01, 0.015), (0.10, 0.09, 0.12)),
-            bottom=((0.01, 0.01, 0.015), (0.09, 0.08, 0.11)), acc=[], streaks=[(-0.006, 0.026), (0.0, 0.034), (0.006, 0.022)],
+            bottom=((0.01, 0.01, 0.015), (0.09, 0.08, 0.11)), acc=[], streaks=[],
             outfit=dict(top=(0.045, 0.045, 0.055), seam=(0.22, 0.22, 0.26), legs="pants", jacket=True), hairfx="messy",
             makeup="wing", smirk=-1,
             face={"Fcl_BRW_Angry": 0.75, "Fcl_EYE_Angry": 0.20, "Fcl_EYE_Surprised": 0.14, "Fcl_MTH_Smirk": 0.65},
             base_title="Sendagaya Shino", base_url="https://vroid.pixiv.help/hc/en-us/articles/360013482714"),
   "C": dict(name="Nyx-C", hair=((0.22, 0.01, 0.03), (0.90, 0.12, 0.16)), top=((0.01, 0.01, 0.015), (0.10, 0.09, 0.12)),
-            bottom=((0.01, 0.01, 0.015), (0.09, 0.08, 0.11)), acc=["horns"], streaks=[(-0.004, 0.026), (0.004, 0.032)],
+            bottom=((0.01, 0.01, 0.015), (0.09, 0.08, 0.11)), acc=["horns"], streaks=[],
             outfit=dict(top=(0.045, 0.045, 0.055), seam=(0.22, 0.22, 0.26), legs="shorts", jacket=False), hairfx="wavy",
             makeup="smoke", smirk=1,
-            face={"Fcl_BRW_Fun": 0.50, "Fcl_BRW_Angry": 0.12, "Fcl_EYE_Surprised": 0.34, "Fcl_MTH_Smirk": 0.55},
+            face={"Fcl_BRW_Fun": 0.50, "Fcl_BRW_Angry": 0.12, "Fcl_EYE_Surprised": 0.18, "Fcl_MTH_Smirk": 0.55},
             base_title="Sendagaya Shino", base_url="https://vroid.pixiv.help/hc/en-us/articles/360013482714"),
 }[VAR]
 NAME = CFG["name"]
@@ -114,6 +114,126 @@ def flat_mtoon(obj, key, png, shade, em=(0, 0, 0), outline=0.0008, rim=(0.15, 0.
         g.double_sided = True
     obj.data.materials.clear(); obj.data.materials.append(mat)
 
+# ---------------------------------------------------------------- v5: closer to the reference (brows, hair strands, eyes, skin normal, eye scale)
+V5 = {"A": dict(brow=((0.20, 0.19, 0.24), (0.58, 0.56, 0.64)), strand=(0.92, 0.91, 0.97), iris_scale=0.84, strands=14),
+      "B": dict(brow=((0.01, 0.008, 0.015), (0.16, 0.13, 0.20)), strand=(0.10, 0.08, 0.13), iris_scale=0.86, strands=10),
+      "C": dict(brow=((0.45, 0.04, 0.07), (0.88, 0.12, 0.16)), strand=(0.75, 0.08, 0.12), iris_scale=0.86, strands=10)}[VAR]
+
+def v5_brows():
+    for m in mats_with(["FaceBrow"]):
+        a = img_np(tex_of(m)); out = gradient(a, *V5["brow"], gamma=1.0); set_tex(m, save_np(out, "brow"))
+    log("v5 brows recoloured to hair tone")
+
+def v5_hair_strands():
+    rng = np.random.default_rng(7); done = {}
+    for m in mats_with(["_HAIR"]):
+        src = tex_of(m)
+        if not src or src.name in done: 
+            if src: set_tex(m, done[src.name])
+            continue
+        a = img_np(src); H, W = a.shape[:2]
+        col = np.interp(np.arange(W), np.arange(0, W, 1), rng.random(W))                  # 1px strands
+        col2 = np_box(rng.random((1, W // 3 + 2)), 1)[0]; col2 = np.interp(np.arange(W), np.linspace(0, W - 1, col2.size), col2)
+        yv = np_box(rng.random((H // 64 + 2, W)), 1); yv = yv[np.clip((np.arange(H) * (yv.shape[0] - 1) / H).astype(int), 0, yv.shape[0] - 1)]
+        s = 0.45 * col[None, :] + 0.35 * col2[None, :] + 0.20 * yv
+        s = np_box(s, 1) * 0.0 + s                                                          # keep crisp
+        f = 0.80 + 0.34 * s                                                                  # dark gaps between strands + bright strands
+        hi = (col[None, :] > 0.93) * (0.5 + 0.5 * yv) * 0.18                                 # sparse bright single hairs
+        a[..., :3] = np.clip(a[..., :3] * f[..., None] + hi[..., None], 0, 1)
+        img = save_np(a, src.name + "_v5"); done[src.name] = img; set_tex(m, img)
+    log("v5 hair strand texture", list(done))
+
+def v5_iris():
+    for m in mats_with(["EyeIris"]):
+        a = img_np(tex_of(m)); H, W = a.shape[:2]; alpha = a[..., 3]
+        rgb = np.zeros((H, W, 3), np.float32); em = np.zeros((H, W, 3), np.float32)
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); rng = np.random.default_rng(3)
+        for x0, x1 in ((0, W // 2), (W // 2, W)):
+            msk = alpha[:, x0:x1] > 0.3
+            if not msk.any(): continue
+            ys, xs = np.nonzero(msk); xs = xs + x0
+            cx, cy = xs.mean(), ys.mean(); rx, ry = (xs.max() - xs.min()) / 2 + 1, (ys.max() - ys.min()) / 2 + 1
+            sl = (slice(None), slice(x0, x1))
+            dx, dy = (xx[sl] - cx) / rx, (yy[sl] - cy) / ry; r = np.hypot(dx, dy); th = np.arctan2(dy, dx)
+            bins = np_box(rng.random((1, 360)), 1)[0]; fine = rng.random(1440)
+            fib = 0.6 * np.interp(th, np.linspace(-np.pi, np.pi, 360), bins) + 0.4 * np.interp(th, np.linspace(-np.pi, np.pi, 1440), fine)
+            fib = 0.70 + 0.6 * fib * (0.6 + 0.4 * np.sin(r * 30 + th * 3))
+            t = np.clip((r - 0.25) / 0.65, 0, 1)[..., None]
+            inner, outer = np.array((0.62, 0.30, 0.95)), np.array((0.22, 0.05, 0.50))
+            c = (inner * (1 - t) + outer * t) * fib[..., None]
+            c = np.where((r > 0.86)[..., None], c * np.clip(1 - (r[..., None] - 0.86) * 5, 0.15, 1), c)       # dark limbal ring
+            c = np.where((r < 0.25)[..., None], np.array((0.03, 0.0, 0.06)), c)                              # pupil
+            ring = np.exp(-((r - 0.33) / 0.07) ** 2)[..., None] * np.array((0.16, 0.06, 0.22))                # bright pupil edge
+            c = c + ring
+            cl = 0.9 * np.exp(-(((dx + 0.28) ** 2 + (dy - 0.36) ** 2) / 0.006)) + 0.4 * np.exp(-(((dx - 0.24) ** 2 + (dy + 0.28) ** 2) / 0.0015))
+            c = np.clip(c + cl[..., None], 0, 1)
+            e = c * 0.55 * fib[..., None] * np.clip(t * 1.3, 0.3, 1)                                     # glow strongest in the outer iris
+            e = e + np.exp(-((r - 0.80) / 0.05) ** 2)[..., None] * np.array((0.30, 0.10, 0.60))             # emissive rim
+            e = np.where((r < 0.25)[..., None], 0.0, e) + 0.5 * cl[..., None]
+            rgb[sl] = c; em[sl] = np.clip(e, 0, 1)
+        out = a.copy(); out[..., :3] = rgb; ei = a.copy(); ei[..., :3] = em
+        im = save_np(out, "iris_v5"); set_tex(m, im); g = m.vrm_addon_extension.mtoon1
+        g.emissive_texture.index.source = save_np(ei, "iris_em_v5"); g.emissive_factor = (1.0, 1.0, 1.0)
+    log("v5 iris: fibres, limbal ring, pupil ring, catchlight, emissive rim")
+
+def v5_skin_normals():
+    rng = np.random.default_rng(11); done = {}
+    for m in mats_with(["_SKIN"]):
+        src = tex_of(m); key = (src.size[0], src.size[1])
+        if key not in done:
+            W, H = min(key[0], 1024), min(key[1], 1024); n0 = rng.random((H, W)).astype(np.float32)
+            pores = (n0 > 0.985).astype(np.float32); pores = np_box(pores, 1)
+            h = 0.35 * np_box(rng.random((H, W)).astype(np.float32), 2) + 0.45 * np_box(rng.random((H, W)).astype(np.float32), 6) - 0.9 * np_box(pores, 1)
+            gx = np.roll(h, -1, 1) - np.roll(h, 1, 1); gy = np.roll(h, -1, 0) - np.roll(h, 1, 0); k = 2.2
+            nz = np.ones_like(h); nx, ny = -gx * k, -gy * k; ln = np.sqrt(nx * nx + ny * ny + 1)
+            px = np.stack([nx / ln * 0.5 + 0.5, ny / ln * 0.5 + 0.5, nz / ln * 0.5 + 0.5, np.ones_like(h)], -1)
+            im = save_np(px, f"skin_normal_{W}"); im.colorspace_settings.name = "Non-Color"; done[key] = im
+        g = m.vrm_addon_extension.mtoon1; g.normal_texture.index.source = done[key]; g.normal_texture.scale = 0.3
+        mt = g.extensions.vrmc_materials_mtoon; mt.shade_color_factor = (0.62, 0.40, 0.50)     # warmer, SSS-like shadow tint
+    log("v5 skin normal maps", [str(k) for k in done])
+
+def v5_eye_scale(face):
+    """Smaller iris + highlight (more visible sclera, less anime) - scaled around each eye's iris centre in every shape key."""
+    me = face.data; s = V5["iris_scale"]
+    idx = {i for i, mm in enumerate(me.materials) if mm and ("EyeIris" in mm.name or "EyeHighlight" in mm.name)}
+    vs = sorted({v for p in me.polygons if p.material_index in idx for v in p.vertices})
+    if not vs: return
+    kb = me.shape_keys.key_blocks; base = kb["Basis"]
+    side = {v: (base.data[v].co.x > 0) for v in vs}
+    cen = {}
+    for sd in (True, False):
+        pts = [base.data[v].co for v in vs if side[v] == sd]
+        if pts: cen[sd] = sum(pts, Vector()) / len(pts)
+    for k in kb:
+        for v in vs:
+            c = cen[side[v]]; co = k.data[v].co
+            k.data[v].co = Vector((c.x + (co.x - c.x) * s, co.y, c.z + (co.z - c.z) * s))
+    for v in vs: me.vertices[v].co = base.data[v].co.copy()
+    me.update(); log("v5 iris scale", s, "verts", len(vs))
+
+def v5_loose_strands(rig, hairs, head, eye, FWD):
+    hv = hair_pts(hairs); rng = np.random.default_rng(5); parts = []
+    front = lambda x, z: min((p.y for p in hv if abs(p.x - x) < 0.006 and abs(p.z - z) < 0.006), key=lambda y: y * FWD, default=None)
+    n = V5["strands"]
+    for i in range(n):
+        sd = 1 if i % 2 else -1
+        x0 = sd * (0.012 + 0.045 * rng.random()); z0 = eye.z + 0.035 + 0.05 * rng.random()
+        y0 = front(x0, z0)
+        if y0 is None: continue
+        y0 += FWD * 0.004
+        ln = 0.06 + 0.07 * rng.random(); drift = sd * (0.008 + 0.025 * rng.random())
+        path = []
+        for j in range(12):
+            t = j / 11
+            path.append(Vector((x0 + drift * t ** 1.3 + 0.003 * math.sin(t * 7 + i), y0 + FWD * (0.006 * math.sin(t * math.pi) + 0.004 * t), z0 - ln * t)))
+        if abs(path[-1].x) < 0.028 and path[-1].z < eye.z + 0.01: continue        # keep the eyes clear
+        parts.append(tube(path, [0.00075 * (1 - 0.7 * t) for t in np.linspace(0, 1, 12)], seg=5))
+    if not parts: return []
+    a = np.ones((4, 4, 4), np.float32); a[..., :3] = V5["strand"]
+    o = new_mesh("loose_strands", *merge(*parts), rig, "J_Bip_C_Head")
+    flat_mtoon(o, "strand", None, tuple(c * 0.6 for c in V5["strand"]), outline=0, img=save_np(a, "strand"))
+    log("v5 loose strands", len(parts)); return [o]
+
 # ---------------------------------------------------------------- main steps
 def main():
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -150,16 +270,20 @@ def main():
         a[..., :3] = np.where(lip, np.array((0.07, 0.03, 0.09)) * (0.6 + lum(a)[..., None]), a[..., :3])
         set_tex(m, save_np(a, "mouth"))
 
+    v5_brows(); v5_hair_strands(); v5_iris()
     paint_streaks(face, eyeL, eyeR, FWD)
     clean_forehead(face, rig, eyeL, FWD)
+    v5_skin_normals()
     SMIRK = add_smirk(face, CFG["smirk"]); globals()["SMIRK_KEY"] = SMIRK
     bake_face(face, CFG["face"])
+    v5_eye_scale(face)
     if CFG["hairfx"]: deform_hair(hairs, head, eyeL, CFG["hairfx"])
     paint_tattoos(body, rig, FWD)
     extra = build_outfit(rig, body, FWD)
     if "headphones" in CFG["acc"]: extra += add_headphones(rig, hairs, head, eyeL, FWD)
     if "horns" in CFG["acc"]: extra += add_horns(rig, hairs, head, eyeL, FWD)
     extra += add_choker(rig, body, FWD)
+    extra += v5_loose_strands(rig, hairs, head, eyeL, FWD)
     log('objects', sorted(o.name for o in bpy.data.objects if o.type == 'MESH'))
     setup_vrm1(rig, face, eyeL, eyeR)
     set_active(rig)
@@ -325,7 +449,8 @@ def paint_streaks(face, eyeL, eyeR, FWD):
         if mk == "smoke":          # red-violet smoky eye
             for k in range(130):
                 a = 2 * math.pi * k / 130
-                for rr, al, rad, col in ((0.0112, 0.34, 0.0046, (0.55, 0.05, 0.30)), (0.0138, 0.24, 0.0062, (0.50, 0.04, 0.36)), (0.0165, 0.14, 0.0078, (0.42, 0.05, 0.40)), (0.0098, 0.30, 0.0026, (0.14, 0.01, 0.12))):
+                for rr, al, rad, col in ((0.0118, 0.16, 0.0030, (0.45, 0.04, 0.30)), (0.0098, 0.45, 0.0015, (0.10, 0.01, 0.09))):   # v5: tight lid shadow + crisp liner (no smear)
+                    if math.sin(a) < 0.15: continue   # upper lid only (a full ring read as a drawn circle)
                     up = 1.35 if math.sin(a) > 0 else 0.8
                     p = Vector((E.x + side * math.cos(a) * rr * 1.1, E.y, E.z + 0.001 + math.sin(a) * rr * up)); uv = uv_at(p)
                     if uv: stamp(uv, rad * ppm, col, al); n += 1
@@ -338,10 +463,8 @@ def paint_streaks(face, eyeL, eyeR, FWD):
                 if uv: stamp(uv, (0.0019 * (1 - t) + 0.0005) * ppm, (0.008, 0.004, 0.012), 0.97); n += 1
             for k in range(30):
                 a = -math.pi * (0.12 + 0.76 * k / 29); p = Vector((E.x + side * math.cos(a) * 0.0102, E.y, E.z + 0.0012 + math.sin(a) * 0.0085)); uv = uv_at(p)
-                if uv: stamp(uv, 0.0008 * ppm, (0.008, 0.004, 0.012), 0.8); n += 1
-            for k in range(60):
-                a = 2 * math.pi * k / 60; p = Vector((E.x + side * math.cos(a) * 0.0135, E.y, E.z + 0.001 + math.sin(a) * 0.0115)); uv = uv_at(p)
-                if uv: stamp(uv, 0.0040 * ppm, (0.02, 0.008, 0.03), 0.12); n += 1
+                pass   # v5: lower lash line removed (read as a scribble under the eye)
+            # v5: soft 4 mm halo removed (read as a smear)
         else:
             for k in range(90):
                 a = math.pi * (0.05 + 0.9 * k / 89) if k % 2 else -math.pi * (0.15 + 0.7 * k / 89)
@@ -352,7 +475,7 @@ def paint_streaks(face, eyeL, eyeR, FWD):
             for i in range(60):
                 t = i / 59; p = Vector((E.x + side * ox + 0.0010 * math.sin(t * 9 + j), E.y, z0 - 0.002 - ln * t))
                 uv = uv_at(p)
-                if uv: stamp(uv, (0.0011 * (1 - t) + 0.00035) * ppm, (0.05, 0.01, 0.07), 0.85 * (1 - 0.55 * t)); n += 1
+                if uv: stamp(uv, (0.0007 * (1 - t) + 0.00030) * ppm, (0.05, 0.01, 0.07), 0.70 * (1 - 0.55 * t)); n += 1
     grime_np(px, 9, 0.6, freckles=True); set_tex(mat, save_np(px, "face_paint"))
     log("streaks", n, "ppm", round(ppm))
 

@@ -165,7 +165,7 @@ function noiseTex(size, seed, f1 = 1, contrast = 1) {
 const T_SKIN = noiseTex(256, 11, 1.2, 1.4), T_PORE = noiseTex(256, 5, 6, 1.8), T_LEATHER = noiseTex(256, 23, 4, 2.2), T_WEAVE = noiseTex(256, 31, 10, 1.6);
 T_SKIN.repeat.set(3, 3); T_PORE.repeat.set(10, 10); T_LEATHER.repeat.set(8, 8); T_WEAVE.repeat.set(14, 14);
 function phys(m, o) {
-  const p = new THREE.MeshPhysicalMaterial(Object.assign({ map: m.map || null, color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1), side: m.side, alphaTest: m.alphaTest || 0, transparent: !!m.transparent, depthWrite: m.depthWrite !== false, name: m.name }, o));
+  const p = new THREE.MeshPhysicalMaterial(Object.assign({ map: m.map || null, color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1), side: m.side, alphaTest: m.alphaTest || 0, transparent: !!m.transparent, depthWrite: m.depthWrite !== false, name: m.name, normalMap: m.normalMap || null, normalScale: m.normalScale ? m.normalScale.clone() : new THREE.Vector2(1, 1) }, o));
   p.userData.src = m; return p;
 }
 function pbrMaterial(m) {
@@ -173,12 +173,12 @@ function pbrMaterial(m) {
   if (m.isOutline || m.userData?.isOutline) return new THREE.MeshBasicMaterial({ visible: false });
   if (/EyeIris/.test(n)) { m.emissiveIntensity = 1.15; m.userData.bloom = true; return m; }
   if (/SKIN/.test(n)) {
-    const p = phys(m, { roughness: 0.46, roughnessMap: T_SKIN, bumpMap: T_PORE, bumpScale: 0.1, sheen: 0.8, sheenColor: new THREE.Color(0xff6a6a), sheenRoughness: 0.45, clearcoat: 0.28, clearcoatRoughness: 0.28, specularIntensity: 0.9 });
+    const p = phys(m, { roughness: 0.40, roughnessMap: T_SKIN, bumpMap: m.normalMap ? null : T_PORE, bumpScale: 0.1, sheen: 0.8, sheenColor: new THREE.Color(0xff6a6a), sheenRoughness: 0.45, clearcoat: 0.32, clearcoatRoughness: 0.34, specularIntensity: 0.9 });   // v5: VRM pore normal map, light sweat sheen
     p.color.multiplyScalar(0.92); const keep = p.onBeforeCompile;
     p.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2); outgoingLight += vec3(0.85, 0.16, 0.18) * fr * 0.16 * diffuseColor.rgb + vec3(0.07, 0.015, 0.03) * diffuseColor.rgb; }\n#include <opaque_fragment>`); };
     return p;
   }
-  if (/HAIR/.test(n)) return phys(m, { roughness: 0.42, sheen: 0.35, sheenColor: new THREE.Color(0x7a40ff), sheenRoughness: 0.5, clearcoat: 0.0, specularIntensity: 0.6, color: m.color.clone().multiplyScalar(0.62), side: THREE.DoubleSide });
+  if (/HAIR|_strand$/.test(n)) return phys(m, { roughness: 0.42, sheen: 0.35, sheenColor: new THREE.Color(0x7a40ff), sheenRoughness: 0.5, clearcoat: 0.0, specularIntensity: 0.6, color: m.color.clone().multiplyScalar(0.62), side: THREE.DoubleSide });
   if (/Shoes|CLOTH/.test(n)) return phys(m, { roughness: 0.4, clearcoat: 0.7 });
   const k = (n.match(/Nyx-[ABC]_(.+)$/) || [])[1];
   if (!k) return m;
