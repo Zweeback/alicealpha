@@ -1,0 +1,50 @@
+{
+ "A": {
+  "expr": {
+   "happy": 1,
+   "angry": 1,
+   "blink": 1,
+   "aa": 1
+  },
+  "springJoints": 76,
+  "springAngleRad": 1.2001461673187914,
+  "meta": "1",
+  "bones": 54,
+  "commercial": "corporation",
+  "title": "READY",
+  "pageerrors": [],
+  "pass": true
+ },
+ "B": {
+  "expr": {
+   "happy": 1,
+   "angry": 1,
+   "blink": 1,
+   "aa": 1
+  },
+  "springJoints": 112,
+  "springAngleRad": 2.7173069852889684,
+  "meta": "1",
+  "bones": 54,
+  "commercial": "corporation",
+  "title": "READY",
+  "pageerrors": [],
+  "pass": true
+ },
+ "C": {
+  "expr": {
+   "happy": 1,
+   "angry": 1,
+   "blink": 1,
+   "aa": 1
+  },
+  "springJoints": 112,
+  "springAngleRad": 3.0607476281502533,
+  "meta": "1",
+  "bones": 54,
+  "commercial": "corporation",
+  "title": "READY",
+  "pageerrors": [],
+  "pass": true
+ }
+}

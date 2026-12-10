@@ -6,7 +6,7 @@
 <title>Nyx-Trio – VRM 1.0 · PBR / Gritty</title>
 <style>
 html,body{margin:0;height:100%;background:#06020d;color:#ece6ff;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
-#c{position:fixed;inset:0}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ui{position:fixed;left:0;right:0;bottom:0;padding:10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:linear-gradient(transparent,#06020dee)}
 #ui button{background:#1a0f2e;color:#ece6ff;border:1px solid #5a2fa0;border-radius:8px;padding:8px 12px;font-size:14px}
 #ui button.on{background:#7b2ff0;border-color:#c39bff;box-shadow:0 0 12px #9b5cff}
@@ -173,7 +173,7 @@ function pbrMaterial(m) {
   if (m.isOutline || m.userData?.isOutline) return new THREE.MeshBasicMaterial({ visible: false });
   if (/EyeIris/.test(n)) { m.emissiveIntensity = 1.15; m.userData.bloom = true; return m; }
   if (/SKIN/.test(n)) {
-    const p = phys(m, { roughness: 0.46, roughnessMap: T_SKIN, bumpMap: T_PORE, bumpScale: 0.35, sheen: 0.8, sheenColor: new THREE.Color(0xff6a6a), sheenRoughness: 0.45, clearcoat: 0.28, clearcoatRoughness: 0.28, specularIntensity: 0.9 });
+    const p = phys(m, { roughness: 0.46, roughnessMap: T_SKIN, bumpMap: T_PORE, bumpScale: 0.1, sheen: 0.8, sheenColor: new THREE.Color(0xff6a6a), sheenRoughness: 0.45, clearcoat: 0.28, clearcoatRoughness: 0.28, specularIntensity: 0.9 });
     p.color.multiplyScalar(0.92); const keep = p.onBeforeCompile;
     p.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2); outgoingLight += vec3(0.85, 0.16, 0.18) * fr * 0.16 * diffuseColor.rgb + vec3(0.07, 0.015, 0.03) * diffuseColor.rgb; }\n#include <opaque_fragment>`); };
     return p;
@@ -250,9 +250,23 @@ function frameLean(list) {   // camera relative to the actual (leaning) head pos
   }
   camera.fov = list.length === 1 ? 34 : 38; camera.updateProjectionMatrix();
   if (bokeh) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
+  saveBase();
 }
-placeCamera(shot);
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+// portrait phones: fit the framing to the narrow horizontal field of view (otherwise the avatars are cut off at the sides)
+const BASE_ASPECT = 1.5; let camBase = null;
+function saveBase() { camBase = { pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov }; }
+function fitAspect() {
+  if (!camBase) return;
+  camera.aspect = innerWidth / innerHeight;
+  const k = camera.aspect < BASE_ASPECT ? BASE_ASPECT / camera.aspect : 1;
+  const dir = camBase.pos.clone().sub(camBase.tgt);
+  camera.position.copy(camBase.tgt).add(dir.multiplyScalar(k));
+  controls.target.copy(camBase.tgt);
+  camera.updateProjectionMatrix();
+  if (bokeh) bokeh.uniforms.focus.value = camera.position.distanceTo(controls.target);
+}
+placeCamera(shot); saveBase(); fitAspect();
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); fitAspect(); }
 addEventListener('resize', resize); resize();
 
 const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
@@ -352,7 +366,7 @@ try {
   const d = v => `${v.meta.name} · VRM ${v.meta.metaVersion} · ${Object.keys(v.humanoid.humanBones).length} Knochen · ${v.expressionManager.expressions.length} Ausdrücke · ${v.springBoneManager ? v.springBoneManager.joints.size : 0} Feder-Gelenke`;
   info.textContent = vrms.map(d).join('\n') + '\nLinks Nyx-A, Mitte Nyx-C, rechts Nyx-B. Ziehen = drehen, Pinch = Zoom.';
   window.__stats = vrms.map(v => ({ name: v.meta.name, metaVersion: v.meta.metaVersion, humanBones: Object.keys(v.humanoid.humanBones), expressions: v.expressionManager.expressions.map(e => e.expressionName), springJoints: v.springBoneManager ? v.springBoneManager.joints.size : 0, lookAt: !!v.lookAt, authors: v.meta.authors, commercialUsage: v.meta.commercialUsage, modification: v.meta.modification, allowRedistribution: v.meta.allowRedistribution, materials: (() => { const s = new Set(); v.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => s.add(m.name + ':' + m.type)); }); return [...s]; })() }));
-  if (LEAN) { for (const a of Object.values(avatars)) dynPose(a); scene.updateMatrixWorld(true); frameLean(list.length === 1 ? list : ['A', 'C', 'B']); }
+  if (LEAN) { for (const a of Object.values(avatars)) dynPose(a); scene.updateMatrixWorld(true); frameLean(list.length === 1 ? list : ['A', 'C', 'B']); fitAspect(); }
   if (q.get('expr')) setHold(q.get('expr'), 1);
   if (q.get('blink')) window.__forceBlink = 1;
   tick();

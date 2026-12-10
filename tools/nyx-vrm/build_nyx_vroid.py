@@ -151,6 +151,7 @@ def main():
         set_tex(m, save_np(a, "mouth"))
 
     paint_streaks(face, eyeL, eyeR, FWD)
+    clean_forehead(face, rig, eyeL, FWD)
     SMIRK = add_smirk(face, CFG["smirk"]); globals()["SMIRK_KEY"] = SMIRK
     bake_face(face, CFG["face"])
     if CFG["hairfx"]: deform_hair(hairs, head, eyeL, CFG["hairfx"])
@@ -164,6 +165,59 @@ def main():
     set_active(rig)
     res = bpy.ops.export_scene.vrm(filepath=OUT, armature_object_name=rig.name, ignore_warning=True)
     log("export", res, os.path.getsize(OUT) if os.path.exists(OUT) else "MISSING")
+
+def np_dilate(mask, it):
+    for _ in range(it):
+        m = mask.copy()
+        m[1:, :] |= mask[:-1, :]; m[:-1, :] |= mask[1:, :]; m[:, 1:] |= mask[:, :-1]; m[:, :-1] |= mask[:, 1:]
+        mask = m
+    return mask
+
+def np_box(a, r):
+    """Separable box blur (edge-padded), 2 passes ~ gaussian."""
+    for _ in range(2):
+        c = np.cumsum(np.pad(a, ((r + 1, r), (0, 0)), mode="edge"), axis=0); a = (c[2 * r + 1:] - c[:-2 * r - 1]) / (2 * r + 1)
+        c = np.cumsum(np.pad(a, ((0, 0), (r + 1, r)), mode="edge"), axis=1); a = (c[:, 2 * r + 1:] - c[:, :-2 * r - 1]) / (2 * r + 1)
+    return a
+
+def clean_forehead(face, rig, eye, FWD):
+    """Remove the random grime blotches / freckles / scuff strokes from the forehead (above the brows) so it is clean skin.
+    Keeps the painted make-up around the eyes (those UVs are below the brow line)."""
+    me = face.data; me.calc_loop_triangles(); mw = face.matrix_world
+    skin_idx = [i for i, m in enumerate(me.materials) if m and m.name.endswith("Face_00_SKIN")]
+    if not skin_idx: log("clean_forehead: no face skin"); return
+    mat = me.materials[skin_idx[0]]; img = tex_of(mat); px = img_np(img).copy(); H, W = px.shape[:2]
+    uvl = me.uv_layers.active.data
+    # rasterise skin triangles into UV space, storing world z and front-ness of each texel
+    zbuf = np.full((H, W), np.nan, np.float32); fbuf = np.zeros((H, W), bool)
+    for t in me.loop_triangles:
+        if t.material_index not in skin_idx: continue
+        P = [mw @ me.vertices[k].co for k in t.vertices]; UV = [uvl[l].uv for l in t.loops]
+        xs = [u.x * W for u in UV]; ys = [u.y * H for u in UV]
+        x0, x1 = max(0, int(min(xs)) - 1), min(W, int(max(xs)) + 2); y0, y1 = max(0, int(min(ys)) - 1), min(H, int(max(ys)) + 2)
+        if x1 <= x0 or y1 <= y0: continue
+        (ax, ay), (bx, by), (cx, cy) = zip(xs, ys); den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+        if abs(den) < 1e-9: continue
+        yy, xx = np.mgrid[y0:y1, x0:x1]; xx = xx + 0.5; yy = yy + 0.5
+        w0 = ((by - cy) * (xx - cx) + (cx - bx) * (yy - cy)) / den; w1 = ((cy - ay) * (xx - cx) + (ax - cx) * (yy - cy)) / den; w2 = 1 - w0 - w1
+        inside = (w0 >= -0.002) & (w1 >= -0.002) & (w2 >= -0.002)
+        z = w0 * P[0].z + w1 * P[1].z + w2 * P[2].z; fy = w0 * P[0].y + w1 * P[1].y + w2 * P[2].y
+        zbuf[y0:y1, x0:x1][inside] = z[inside]; fbuf[y0:y1, x0:x1][inside] = ((fy - eye.y) * FWD > 0.0)[inside]
+    region = (~np.isnan(zbuf)) & fbuf & (zbuf > eye.z + 0.022)
+    region = np_dilate(region, 2)
+    # reference = smooth version of the texture (median) -> keeps gradients, removes blotches/strokes
+    # robust smooth skin: iterative "bright-biased" blur (dark blotches are ignored when averaging)
+    w = region.astype(np.float32); ref = px[..., :3].copy()
+    for _ in range(60):
+        num = np.stack([np_box(ref[..., c] * w, 10) for c in range(3)], -1); den = np_box(w, 10)[..., None]
+        avg = num / np.maximum(den, 1e-4)
+        dark = (avg.mean(-1) - ref.mean(-1)) > 0.004
+        w = np.where(region & ~dark, 1.0, np.where(region, 0.05, 0.0)).astype(np.float32)
+        ref = np.where(region[..., None], avg, ref)
+    soft = np.clip(np_box(region.astype(np.float32), 6), 0, 1)[..., None]
+    px[..., :3] = px[..., :3] * (1 - soft) + ref * soft
+    set_tex(mat, save_np(px, "face_clean"))
+    log("clean_forehead region", int(region.sum()))
 
 def paint_tattoos(body, rig, FWD):
     from mathutils.bvhtree import BVHTree
