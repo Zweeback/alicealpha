@@ -38,3 +38,14 @@ Test: `tools/nyx-vrm/shoot_trio.py <outdir>` (Headless Chrome + three-vrm, Viewe
 
 ## Noch grob
 MakeHuman-Gesichter bleiben halbrealistisch (kein echtes Anime-Gesicht), Nyx-B und Nyx-C teilen sich die Frisur long01 (glatt statt wellig/zerzaust), Kopfhörer und Hörner sind einfache Primitive, Harness ohne echte Lederjacke, ~13–14 MB pro Datei (PNG-Texturen).
+
+## v3 (2026-12-10): erwachsener Tech-Look statt Schuluniform
+
+- Schuluniform (Pullunder, Fliege, Faltenrock) komplett entfernt. Neu: enges Tech-Top mit kurzen Ärmeln (A grau, B/C schwarz) mit Nähten, Ärmel-Label und Reißverschluss, schwarzer Leder-Harness mit Schnallen, O-Ringen und Nieten, Choker schwarz mit violettem O-Ring.
+- Nyx-A: silberner Bob, Kopfhörer mit von vorn sichtbaren violetten Ringen, Hose. Nyx-B: unordentliches langes schwarzes Haar, schwarze Lederjacke, Hose, Gesicht mit leichtem bösen Grinsen. Nyx-C: lange wellige rote Haare, schwarze Hörner mit violettem Kantenglanz, Tech-Shorts über blickdichten Strumpfhosen, Smirk-Gesicht.
+- Gritty: Tattoos auf Unterarmen und Hals, verschmiertes dunkles Augen-Make-up, etwas dunklere Haut mit leichtem Glanz, weniger Bloom, Neon-Tunnel als Hintergrund.
+- Viewer: `?pose=dyn` zeigt dynamische Posen (Kontrapost, Hand an der Hüfte bzw. Griff zur Kamera, Kopfneigung, intensive Ausdrücke, tiefe Kamera, violettes Gegenlicht).
+- Gerendert: `docs/nyx-vrm-proof/trio_v3/`. Alle drei: VRM 1.0, 54 Knochen, 19 Ausdrücke, commercialUsage `corporation`.
+- SHA-256: Nyx-A.vrm `3f5d5d69a9467c511b7747b8811fa5604c828605e7011019bcdd9c627ea31316`, Nyx-B.vrm `00b94bdc2101294f3b4efc1d085c58a850169fe4a3b61648614cd62bfd808f64`, Nyx-C.vrm `146dae752c2a405bb0af0a65b531fc53aefd01f3b6f5fdc0bd44d6def7b5caeb`.
+- Lizenz der Basis: die VRoid-Beispielmodelle Shibu (AvatarSample_D) und Sendagaya Shino stehen unter CC0 (Primärquelle pixiv: https://vroid.pixiv.help/hc/en-us/articles/360012381793, https://vroid.pixiv.help/hc/en-us/articles/360013482714). CC0 erlaubt kommerzielle Nutzung und Veränderung, also ist `corporation` ohne Konflikt.
+- Noch offen: B und C teilen sich Shinos Gesicht und Haarbasis (verformt). Die Ärmelsäume und die Jackenkante sind gezackt, und die Jacke hat weder Reißverschluss noch Kragen. Shorts und Strumpfhose sind farblich kaum zu unterscheiden. Die Posen gibt es nur im Viewer, sie sind nicht in den VRMs gespeichert.
