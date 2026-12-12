@@ -11,7 +11,7 @@ public class Bridge extends NotificationListenerService {
  for(MediaController c:manager.getActiveSessions(new ComponentName(this,Bridge.class))){if(!pkg.equals(c.getPackageName()))continue;var state=c.getPlaybackState();var meta=c.getMetadata();if(state==null||meta==null||state.getState()!=PlaybackState.STATE_PLAYING)continue;title=clean(meta.getString(MediaMetadata.METADATA_KEY_TITLE));artist=clean(meta.getString(MediaMetadata.METADATA_KEY_ARTIST));break;}
  String fingerprint=url+"|"+pkg+"|"+title+"|"+artist;if(fingerprint.equals(last))return;
  byte[] body=new JSONObject().put("title",title).put("artist",artist).toString().getBytes(StandardCharsets.UTF_8);
- var conn=(HttpURLConnection)new URL(url+"/api/state").openConnection();try{conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5000);conn.setReadTimeout(5000);conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setRequestProperty("Authorization","Bearer "+key);conn.setRequestProperty("Content-Type","application/json");try(var out=conn.getOutputStream()){out.write(body);}if(conn.getResponseCode()==200)last=fingerprint;}finally{conn.disconnect();}
+ var conn=(HttpURLConnection)new URL(url+"/api/music").openConnection();try{conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(5000);conn.setReadTimeout(5000);conn.setRequestMethod("POST");conn.setDoOutput(true);conn.setRequestProperty("Authorization","Bearer "+key);conn.setRequestProperty("Content-Type","application/json");try(var out=conn.getOutputStream()){out.write(body);}if(conn.getResponseCode()==200)last=fingerprint;}finally{conn.disconnect();}
  }catch(Exception ignored){}}
  private static String clean(String s){return s==null?"":s.substring(0,Math.min(s.length(),240));}
 }
