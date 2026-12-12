@@ -51,6 +51,8 @@ class State:
 STATE=State()
 ROOT=Path(__file__).resolve().parent
 TOKEN=os.environ.get("IRL_ADMIN_TOKEN") or secrets.token_urlsafe(32)
+OVERLAY_TOKEN=os.environ.get("IRL_OVERLAY_TOKEN") or secrets.token_urlsafe(32)
+MEDIA_TOKEN=os.environ.get("IRL_MEDIA_TOKEN") or secrets.token_urlsafe(32)
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,fmt,*args): pass
     def send_data(self,status,data,ctype="application/json"):
@@ -59,24 +61,33 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(data))); self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff"); self.send_header("Referrer-Policy","no-referrer")
         self.end_headers(); self.wfile.write(data)
-    def authorized(self):
-        return hmac.compare_digest(self.headers.get("Authorization",""),"Bearer "+TOKEN)
+    def authorized(self,key=TOKEN):
+        return hmac.compare_digest(self.headers.get("Authorization","").encode("utf-8"),("Bearer "+key).encode("utf-8"))
     def do_GET(self):
         p=urlsplit(self.path).path
         if p=="/health": return self.send_data(200,{"ok":True,"video":"not_connected","version":"0.1.0"})
         if p in ("/","/overlay"): return self.send_data(200,(ROOT/"index.html").read_bytes(),"text/html; charset=utf-8")
+        if p=="/api/keys":
+            if not self.authorized(): return self.send_data(401,{"error":"unauthorized"})
+            return self.send_data(200,{"overlay":OVERLAY_TOKEN,"media":MEDIA_TOKEN})
+        if p=="/api/overlay":
+            if not self.authorized(OVERLAY_TOKEN): return self.send_data(401,{"error":"unauthorized"})
+            v=STATE.view(); return self.send_data(200,v)
         if p=="/api/state":
             if not self.authorized(): return self.send_data(401,{"error":"unauthorized"})
             return self.send_data(200,STATE.view())
         self.send_data(404,{"error":"not found"})
     def do_POST(self):
-        if urlsplit(self.path).path!="/api/state": return self.send_data(404,{"error":"not found"})
-        if not self.authorized(): return self.send_data(401,{"error":"unauthorized"})
+        path=urlsplit(self.path).path
+        if path not in ("/api/state","/api/music"): return self.send_data(404,{"error":"not found"})
+        if not self.authorized(MEDIA_TOKEN if path=="/api/music" else TOKEN): return self.send_data(401,{"error":"unauthorized"})
         try:
             n=int(self.headers.get("Content-Length","0"))
             if not 0<n<=8192: raise ValueError("body size")
-            STATE.update(json.loads(self.rfile.read(n)))
-            self.send_data(200,STATE.view())
+            payload=json.loads(self.rfile.read(n))
+            if path=="/api/music" and (not isinstance(payload,dict) or set(payload)-{"title","artist"}): raise ValueError("music only")
+            STATE.update(payload)
+            self.send_data(200,{"ok":True} if path=="/api/music" else STATE.view())
         except (ValueError,TypeError,UnicodeError): self.send_data(400,{"error":"invalid input"})
 if __name__=="__main__":
     if not os.environ.get("IRL_ADMIN_TOKEN"): print("Temporary admin token (local console only): "+TOKEN,flush=True)
