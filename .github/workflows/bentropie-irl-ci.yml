@@ -1,0 +1,32 @@
+name: BENTROPIE IRL checks
+on:
+  push:
+    branches: [bentropie-irl-control-v1]
+    paths: ['irl-control/**', '.github/workflows/bentropie-irl-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  control-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v
+        working-directory: irl-control
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle :app:assembleDebug --no-daemon
+        working-directory: irl-control/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bentropie-media-bridge-debug
+          path: irl-control/android/app/build/outputs/apk/debug/*.apk
