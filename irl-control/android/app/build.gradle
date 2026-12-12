@@ -1,0 +1,6 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+ namespace 'io.bentropie.irl'
+ compileSdk 35
+ defaultConfig { applicationId 'io.bentropie.irl'; minSdk 26; targetSdk 35; versionCode 1; versionName '0.1' }
+}
