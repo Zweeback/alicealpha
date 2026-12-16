@@ -2,6 +2,10 @@ name: Release Audit
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release-audit.yml'
+      - 'tests/release-audit.spec.js'
   push:
     branches:
       - main
@@ -12,7 +16,7 @@ permissions:
 
 jobs:
   adversarial-release-audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
