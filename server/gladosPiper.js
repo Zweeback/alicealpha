@@ -9,10 +9,30 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 let tts = null;
 
+// Approved voice-model root: ALICE_GLADOS_PIPER_ROOT, otherwise <cwd>/voices (where
+// tools/fetch_glados_piper.sh extracts the package). The configured directory must resolve
+// inside this root and contain the ONNX model, tokens.txt and espeak-ng-data; otherwise the
+// Piper voice counts as unavailable and requests fall back to the configured sidecar.
+export function gladosPiperRoot() {
+  return path.resolve(process.env.ALICE_GLADOS_PIPER_ROOT || path.join(process.cwd(), 'voices'));
+}
+
 export function gladosPiperDir() {
   const dir = process.env.ALICE_GLADOS_PIPER_DIR;
   if (!dir) return null;
-  return fs.existsSync(path.join(dir, 'de_DE-glados-medium.onnx')) ? dir : null;
+  const root = gladosPiperRoot();
+  let resolved;
+  try {
+    resolved = fs.realpathSync(path.resolve(dir));
+  } catch {
+    return null;
+  }
+  const realRoot = (() => { try { return fs.realpathSync(root); } catch { return root; } })();
+  if (resolved !== realRoot && !resolved.startsWith(realRoot + path.sep)) return null;
+  const complete = fs.existsSync(path.join(resolved, 'de_DE-glados-medium.onnx'))
+    && fs.existsSync(path.join(resolved, 'tokens.txt'))
+    && fs.existsSync(path.join(resolved, 'espeak-ng-data'));
+  return complete ? resolved : null;
 }
 
 function engine(dir) {
