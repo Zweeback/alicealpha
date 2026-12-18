@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>RESISTANCE · MVP-0 · Deck → Nano-Lunge</title>
+<style>
+html,body{margin:0;height:100%;background:#05070c;color:#cfe9f2;font:14px/1.4 system-ui,sans-serif;overflow:hidden;touch-action:none}
+#c{position:fixed;inset:0;display:block;width:100%;height:100%}
+#badge{position:fixed;top:12px;left:12px;padding:7px 12px;border:1px solid #ff2a3c;border-left:5px solid #ff2a3c;background:#07090fcc;color:#e8f6ff;font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:12px;box-shadow:0 0 14px #ff2a3c55}
+#badge small{display:block;font-weight:500;letter-spacing:.08em;color:#3fe3ff}
+#stats{position:fixed;top:12px;right:12px;padding:6px 10px;border:1px solid #1d3a4a;background:#05070ccc;font:11px/1.4 ui-monospace,monospace;white-space:pre;color:#7fb8cc}
+#hud{position:fixed;right:12px;bottom:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+button{font:700 13px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#e8f6ff;background:#0a0f18e6;border:1px solid #3fe3ff;padding:10px 14px;cursor:pointer;box-shadow:0 0 10px #3fe3ff44}
+button.cut{border-color:#ff2a3c;box-shadow:0 0 14px #ff2a3c66}
+#hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);font-size:12px;opacity:.75;letter-spacing:.04em;text-align:center}
+#table{position:fixed;left:12px;top:70px;min-width:280px;max-width:92vw;background:#05070cee;border:1px solid #ff2a3c;padding:10px 12px;font:12px/1.45 ui-monospace,monospace;display:none}
+#table h3{margin:0 0 6px;font-size:12px;letter-spacing:.14em;color:#ff2a3c;text-transform:uppercase}
+#table table{border-collapse:collapse;width:100%}
+#table td,#table th{border-bottom:1px solid #1d3a4a;padding:3px 6px;text-align:left}
+#table th{color:#3fe3ff;font-weight:600}
+#joy{position:fixed;left:22px;bottom:22px;width:120px;height:120px;border-radius:50%;border:2px solid #3fe3ff88;background:#05070c66;display:none;touch-action:none}
+#knob{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:#3fe3ffaa;box-shadow:0 0 12px #3fe3ff}
+#bridge{position:fixed;inset:0;pointer-events:none;opacity:0;background:#000;display:flex;align-items:center;justify-content:center;transition:none}
+#bridge .glyph{font:900 120px/1 serif;color:#ff2a3c;text-shadow:0 0 30px #ff2a3c, 0 0 60px #3fe3ff;letter-spacing:.2em}
+#flash{position:fixed;inset:0;pointer-events:none;background:#dffcff;opacity:0}
+#err{position:fixed;bottom:40px;left:12px;right:12px;color:#ff8080;white-space:pre-wrap;font:12px ui-monospace,monospace}
+@media (pointer:coarse){#joy{display:block}#hint{display:none}}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.3/lib/three-vrm.module.min.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="badge">RESISTANCE · MVP-0<small id="levelname">Level 1 · Don-Karnage-Luftschiff · Deck</small></div>
+<div id="stats">…</div>
+<div id="table"><h3>Resistenz-Tabelle (JSON, lebend)</h3><div id="tablebody">lade …</div></div>
+<div id="hud">
+  <button id="cut" class="cut">E / Tab · Deck ⇄ Nano</button>
+  <button id="tbl">R · Resistenz-Tabelle</button>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<div id="hint">WASD / Pfeile = laufen · Maus ziehen = Kamera · E oder Tab = harter Cut · R = Resistenz-Tabelle</div>
+<div id="bridge"><div class="glyph" id="glyph">ᚱ ᛟ ᛗ</div></div>
+<div id="flash"></div>
+<div id="err"></div>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
