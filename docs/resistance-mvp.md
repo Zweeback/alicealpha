@@ -61,3 +61,25 @@ Diese fünf Mechaniken gehören zum Konzept und sind als Abnahmekriterien in den
 - Kein Merge ohne explizites Go von Benjamin.
 - Nur freie/Open-Source-Werkzeuge.
 - `/alice/`, `/minimal/` und `/alice/alice.vrm` werden nicht angefasst.
+
+## Vertikaler Slice (Turbo-Modus, 18.12.2026)
+
+Startlevel: `/resistance/` (Deck) oder `/resistance/?level=lung` (Nano-Lunge).
+
+Steuerung: WASD / Pfeiltasten oder Touch-Joystick = laufen, Maus ziehen = Kamera drehen, Mausrad = Zoom, **E** oder **Tab** oder Button = harter Cut Deck ⇄ Nano mit Runen-Brücke, **R** oder Button = Resistenz-Tabelle ein/aus.
+
+- **Level 1, Don-Karnage-Luftschiff-Deck:** dunkle, verwitterte Holzplanken, Stahlplatten mit Nieten, rote Reling, cyan Neon-Gefahrenstreifen, Maschinengehäuse mit Zahnrädern und roter Warnleuchte, Schornstein, Propeller am Heck, Steuerhaus, Mast, stürmischer kalter Himmel, Anker-Bake.
+- **Level 2, Nano-Lunge:** kalter, dunkel-karminer Höhlenboden mit Bronchial-Rippen, pulsierende Alveolen-Kuppeln, Bronchien-Bögen und -Röhren, rot/cyan leuchtende Adern.
+- **Harter Cut:** E / Tab / Button. Runen-Glyphen blenden auf, dann Weißblitz und harter Wechsel. Kein nahtloser Zoom.
+- **Glyphen-Pathogene:** 3 Bazillen-Runen (Bakterium, cyan, patrouillieren, weichen aus) und 2 Viren-Siegel (Virus, rot, kreisen und ziehen zum Jungen). Tempo und Aggression kommen aus der JSON-Resistenz-Tabelle (`public/resistance/data/resistance-table.json`).
+- Noch roh: Gesinnungswahl, Craft-als-Waffe, Scan-Modus und Movement-Varianten pro Nano-Form sind noch nicht drin (Issues #179–#183, Label `jules`).
+
+## Art Direction (Benjamin, 18.12.2026)
+
+Weg vom niedlichen, warmen Ghibli-Look. Richtung **Ghost in the Shell + Rumpelstilzchen**: kälter, härter, dunkler, bedrohlich, trailerhaft überzeichnet.
+
+- Palette: dunkler, kalter Industriestahl und Schiefer, tiefe Schattenbänder, harte kontrastreiche Cel-Schatten.
+- Akzente: scharfes Rot- und Cyan-Neon (Gefahrenstreifen, kaltes Cyan-Rim-Light, karminrote Warnleuchten und Adern), industrieller Verschleiß.
+- Deck: abgedunkelter, verwitterter Stahl und zerschrammtes dunkles Holz, hartes Rot/Cyan-Neon, schwerer stürmischer Himmel.
+- Nano-Lunge: kalte, dunkel-karmin/schieferfarbene organisch-industrielle Höhle mit Cyan/Rot-Adern und unheimlichen Grimm/Rumpelstilzchen-Runen-Pathogenen.
+- Junge: schärfere, intensivere Silhouette (dunkler Mantel, kantige Stiefel, nach hinten gerissene Haarzacken, taktisches Cyan-Visier, roter Schal, cyan/roter Anker-Ring), kein Pastell.
