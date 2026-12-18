@@ -133,7 +133,7 @@ export function createCellShadeMaterial(opts = {}) {
     side: opts.side ?? THREE.FrontSide,
   });
   // Damit three.js Skinning-Chunks fuer VRM/SkinnedMesh aktiviert.
-  mat.skinning = !!opts.skinning;
+  if (opts.skinning) mat.skinning = true;
   return mat;
 }
 
@@ -149,7 +149,6 @@ export function createOutlineMaterial(opts = {}) {
     vertexShader: outlineVertexShader,
     fragmentShader: outlineFragmentShader,
     side: THREE.BackSide,
-    skinning: !!opts.skinning,
   });
 }
 
