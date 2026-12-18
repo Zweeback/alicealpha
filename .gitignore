@@ -5,3 +5,6 @@ dist/
 .env.local
 meshy_output/
 *.log
+
+# Kommerzielle Nyx-Real-Modelle nicht ins oeffentliche Repo legen (Benjamin, 2026-12-18). Originale liegen lokal.
+public/nyx/*-real.vrm
