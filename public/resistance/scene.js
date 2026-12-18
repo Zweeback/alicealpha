@@ -381,8 +381,19 @@ function tableEntry(id) { return resistanceTable?.pathogens?.find((p) => p.id ==
 function renderTable() {
   const el = document.getElementById('tablebody');
   if (!resistanceTable) return;
-  const rows = resistanceTable.pathogens.map((p) => `<tr><td>${p.name}</td><td>${p.resistenz.toFixed(2)}</td><td>${p.tempo.toFixed(1)}</td><td>${p.aggression.toFixed(2)}</td></tr>`).join('');
-  el.innerHTML = `<table><tr><th>Erreger</th><th>Resistenz</th><th>Tempo</th><th>Aggr.</th></tr>${rows}</table><div style="margin-top:6px;color:#7fb8cc">Resistenz erh\u00f6ht Tempo &amp; Aggression der KI.</div>`;
+  const table = document.createElement('table');
+  const head = table.insertRow();
+  for (const h of ['Erreger', 'Resistenz', 'Tempo', 'Aggr.']) { const th = document.createElement('th'); th.textContent = h; head.appendChild(th); }
+  for (const p of resistanceTable.pathogens) {
+    const row = table.insertRow();
+    for (const v of [String(p.name), Number(p.resistenz).toFixed(2), Number(p.tempo).toFixed(1), Number(p.aggression).toFixed(2)]) {
+      const td = row.insertCell(); td.textContent = v;
+    }
+  }
+  const note = document.createElement('div');
+  note.style.cssText = 'margin-top:6px;color:#7fb8cc';
+  note.textContent = 'Resistenz erh\u00f6ht Tempo & Aggression der KI.';
+  el.replaceChildren(table, note);
 }
 
 // =====================================================================
